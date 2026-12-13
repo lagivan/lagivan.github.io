@@ -1,4 +1,7 @@
 @charset "UTF-8";
+@use "sass:color";
+@use "sass:math";
+@use "sass:meta";
 
 
 // ==============================================================================
@@ -25,6 +28,7 @@
 // apart if you want :)
 
 // Font families and default text color.
+
 $font-sans: 'Helvetica Neue', Helvetica, Arial, sans-serif !default;
 $font-serif: Georgia, 'Times New Roman', serif !default;
 $font-mono: 'Lucida Console', Monaco, monospace !default;
@@ -68,10 +72,10 @@ $base-em-font-size: 1em;
 // then add more sizes.
 // [1] One step down in the modular scale in EMs
 // [2] One step up in the modular scale in EMs
-$ms-down1: $base-em-font-size / $ms-ratio; // [1]
-$ms-down2: $ms-down1 /$ms-ratio;
-$ms-down3: $ms-down2 / $ms-ratio;
-$ms-down4: $ms-down3 / $ms-ratio;
+$ms-down1: math.div($base-em-font-size, $ms-ratio); // [1]
+$ms-down2: math.div($ms-down1, $ms-ratio);
+$ms-down3: math.div($ms-down2, $ms-ratio);
+$ms-down4: math.div($ms-down3, $ms-ratio);
 $ms-up1: $base-em-font-size * $ms-ratio; // [2]
 $ms-up2: $ms-up1 * $ms-ratio;
 $ms-up3: $ms-up2 * $ms-ratio;
@@ -92,17 +96,17 @@ $not-integer-txt: ' value breaks vertical rhythm. Use an integer (whole number) 
 
 // Check if value is an integer and returns true or false
 @function is-int($number) {
-  @return type-of($number) == number and floor(abs($number)) == abs($number);
+  @return meta.type-of($number) == number and math.floor(math.abs($number)) == math.abs($number);
 }
 
 // Returns a number without a unit. For example 16px becomes 16
 @function stripUnits($number) {
-  @return $number / ($number * 0 + 1);
+  @return math.div($number, $number * 0 + 1);
 }
 
 // Returns an EM value. For example 24px becomes 1.5em
 @function emCalc($target, $context: $base-font-size) {
-  @return stripUnits(($target / $context)) + 0em;
+  @return stripUnits(math.div($target, $context)) + 0em;
 }
 
 // Returns an EM value that is a multiple of our defined base vertical unit. For
@@ -111,7 +115,7 @@ $not-integer-txt: ' value breaks vertical rhythm. Use an integer (whole number) 
   @if is-int($lines) == false and $silent == false {
     @warn  #{$lines} + $not-integer-txt;
   }
-  @return (stripUnits($lines) * stripUnits($base-vertical-unit)) / (stripUnits($font-size) * stripUnits($base-font-size)) + 0em;
+  @return math.div(stripUnits($lines) * stripUnits($base-vertical-unit), stripUnits($font-size) * stripUnits($base-font-size)) + 0em;
 }
 
 // Returns a unitless number that is a multiple of our defined base vertical unit.
@@ -120,7 +124,7 @@ $not-integer-txt: ' value breaks vertical rhythm. Use an integer (whole number) 
   @if is-int($lines) == false and $silent == false {
     @warn #{$lines} + $not-integer-txt;
   }
-  @return ($lines * stripUnits($base-vertical-unit)) / (stripUnits($font-size) * stripUnits($base-font-size));
+  @return math.div($lines * stripUnits($base-vertical-unit), stripUnits($font-size) * stripUnits($base-font-size));
 }
 
 //==============================================================================
@@ -145,21 +149,21 @@ $not-integer-txt: ' value breaks vertical rhythm. Use an integer (whole number) 
 // vertical grid unit. You will need to set border style and color rules.
 @mixin rhythmBorderTop($border-width: 1px, $lines: $base-line-multi, $font-size: $base-em-font-size) {
   border-top-width: $border-width;
-  padding-top: (($lines * stripUnits($base-vertical-unit)) - stripUnits($border-width)) / (stripUnits($font-size) * stripUnits($base-font-size)) + 0em;
+  padding-top: math.div(($lines * stripUnits($base-vertical-unit)) - stripUnits($border-width), stripUnits($font-size) * stripUnits($base-font-size)) + 0em;
 }
 
 // Creates a pixel width border bottom with padding that is a multiple of the base
 // vertical grid unit. You will need to set border style and color rules.
 @mixin rhythmBorderBottom($border-width: 1px, $lines: $base-line-multi, $font-size: $base-em-font-size) {
   border-bottom-width: $border-width;
-  padding-bottom: (($lines * stripUnits($base-vertical-unit)) - stripUnits($border-width)) / (stripUnits($font-size) * stripUnits($base-font-size)) + 0em;
+  padding-bottom: math.div(($lines * stripUnits($base-vertical-unit)) - stripUnits($border-width), stripUnits($font-size) * stripUnits($base-font-size)) + 0em;
 }
 
 // Creates a pixel width border with padding that is a multiple of the base
 // vertical grid unit. You will need to set border style and color rules.
 @mixin rhythmBorder($border-width: 1px, $lines: $base-line-multi, $font-size: $base-em-font-size) {
   border-width: $border-width;
-  padding: (($lines * stripUnits($base-vertical-unit)) - stripUnits($border-width)) / (stripUnits($font-size) * stripUnits($base-font-size)) + 0em;
+  padding: math.div(($lines * stripUnits($base-vertical-unit)) - stripUnits($border-width), stripUnits($font-size) * stripUnits($base-font-size)) + 0em;
 }
 
 // Creates base type baseline overlay and vertical unit overlay.
@@ -201,7 +205,7 @@ $not-integer-txt: ' value breaks vertical rhythm. Use an integer (whole number) 
 // Sets the font-size of the project as a percentage. Making it easy to
 // scale up/down the whole project for specific media queries
 html {
-  font-size: ($base-font-size / 16px) * 100%;
+  font-size: math.div($base-font-size, 16px) * 100%;
 }
 
 body {
@@ -345,7 +349,7 @@ body {
     padding-top: 0;
     padding-bottom: 0;
     padding-left: emRhythm(4);
-    border-left: $base-vertical-unit solid lighten(#000, 50%);
+    border-left: $base-vertical-unit solid color.adjust(#000, $lightness: 50%);
     font-family: $font-serif;
 
     p {

@@ -1,3 +1,6 @@
+@use "../mixins";
+@use "../variables";
+
 // ==========================================================================
 // Navigation
 // ==========================================================================
@@ -8,14 +11,14 @@ nav {
   text-transform: uppercase;
 
   a {
-    color: $color-nav--color;
+    color: variables.$color-nav--color;
 
     &:hover {
-      color: $color-nav--color__hover;
+      color: variables.$color-nav--color__hover;
     }
 
     &:focus {
-      color: $color-nav--color__focus;
+      color: variables.$color-nav--color__focus;
     }
   }
 }
@@ -29,11 +32,11 @@ nav {
     margin-top: 2%;
     margin-bottom: 2%;
 
-    @include breakpoint(s) {
+    @include mixins.breakpoint(s) {
       margin-left: 9%;
     }
 
-    @include breakpoint(l) {
+    @include mixins.breakpoint(l) {
       margin-left: 6%;
     }
   }
@@ -46,14 +49,14 @@ nav {
 
     &:hover,
     &:focus {
-      border-bottom-color: $color-nav--color__focus;
+      border-bottom-color: variables.$color-nav--color__focus;
     }
   }
 }
 
 @each $page in home, blog, about {
   .page-#{$page} .nav-#{$page} {
-    color: $color-nav--color__hover;
+    color: variables.$color-nav--color__hover;
     cursor: text;
 
     &:hover {
@@ -61,7 +64,7 @@ nav {
     }
 
     &:focus {
-      color: $color-nav--color__focus;
+      color: variables.$color-nav--color__focus;
     }
   }
 }
@@ -74,7 +77,7 @@ nav {
 }
 
 .post-navigation {
-  border-top: 2px solid $color-hr--color;
+  border-top: 2px solid variables.$color-hr--color;
 }
 
 .nav-previous {

@@ -1,3 +1,6 @@
+@use "../base/button";
+@use "../vendor/typesettings";
+
 // ==========================================================================
 // 404
 // ==========================================================================
@@ -10,7 +13,7 @@
 }
 
 #goog-wm-qt {
-  margin-bottom: emRhythm($base-line-multi);
+  margin-bottom: typesettings.emRhythm(typesettings.$base-line-multi);
 }
 
 #goog-wm-sb {

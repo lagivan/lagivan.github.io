@@ -1,3 +1,6 @@
+@use "../mixins";
+@use "../variables";
+
 // ==========================================================================
 // Media
 // ==========================================================================
@@ -9,14 +12,14 @@ img {
 }
 
 .media-border {
-  border: 1px solid $color-media--border__color;
+  border: 1px solid variables.$color-media--border__color;
 }
 
 .media-frame {
   max-width: 98%;
   padding: 5px;
-  background-color: $color-media--background__color;
-  border: 1px solid $color-media--border__color;
+  background-color: variables.$color-media--background__color;
+  border: 1px solid variables.$color-media--border__color;
 }
 
 .media-circle {
@@ -30,7 +33,7 @@ img {
 // alignment
 .media-left {
 
-  @include breakpoint(s) {
+  @include mixins.breakpoint(s) {
     float: left;
     margin-right: 1.5em;
   }
@@ -38,7 +41,7 @@ img {
 
 .media-right {
 
-  @include breakpoint(s) {
+  @include mixins.breakpoint(s) {
     float: right;
     margin-left: 1.5em;
   }
@@ -57,25 +60,25 @@ img {
 
 .media-half {
 
-  @include breakpoint(s) {
+  @include mixins.breakpoint(s) {
     max-width: 50%;
   }
 }
 
 .media-half-to-third {
 
-  @include breakpoint(s) {
+  @include mixins.breakpoint(s) {
     max-width: 50%;
   }
 
-  @include breakpoint(m) {
+  @include mixins.breakpoint(m) {
     max-width: 33.3333%;
   }
 }
 
 .media-third {
 
-  @include breakpoint(s) {
+  @include mixins.breakpoint(s) {
     max-width: 33.3333%;
   }
 }

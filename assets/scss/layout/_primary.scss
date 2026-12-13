@@ -1,3 +1,9 @@
+@use "../base/button";
+@use "../base/fonts";
+@use "../mixins";
+@use "../variables";
+@use "../vendor/typesettings";
+
 // ==========================================================================
 // Primary
 // ==========================================================================
@@ -5,11 +11,11 @@
 .post {
   margin: 12% 0;
 
-  @include breakpoint(s) {
+  @include mixins.breakpoint(s) {
     margin: 9% 0;
   }
 
-  @include breakpoint(l) {
+  @include mixins.breakpoint(l) {
     margin: 6% 0;
   }
 
@@ -20,24 +26,24 @@
 
 .entry-meta--header,
 .entry-meta--footer__bottom {
-  color: $color-meta--color;
+  color: variables.$color-meta--color;
 
   a {
     color: inherit;
 
     &:hover {
-      color: $color-meta--color__hover;
+      color: variables.$color-meta--color__hover;
     }
 
     &:focus {
-      color: $color-meta--color__focus;
+      color: variables.$color-meta--color__focus;
     }
   }
 }
 
 .entry-meta--header {
   @extend %font-open-sans-semibold;
-  margin-bottom: emRhythm(2);
+  margin-bottom: typesettings.emRhythm(2);
 }
 
 .entry-meta--icon {
@@ -57,47 +63,47 @@
   }
 
   .icon-foreground {
-    fill: $color-meta--color;
+    fill: variables.$color-meta--color;
   }
 }
 
 .entry-meta--link {
-  color: $color-meta--color;
+  color: variables.$color-meta--color;
 
   &:hover {
-    color: $color-meta--color__hover;
+    color: variables.$color-meta--color__hover;
 
     .entry-meta--icon {
 
       .icon-foreground {
-        fill: $color-meta--color__hover;
+        fill: variables.$color-meta--color__hover;
       }
     }
   }
 
   &:focus {
-    color: $color-meta--color__focus;
+    color: variables.$color-meta--color__focus;
 
     .entry-meta--icon {
 
       .icon-foreground {
-        fill: $color-meta--color__focus;
+        fill: variables.$color-meta--color__focus;
       }
     }
   }
 }
 
 .page-content {
-  margin-bottom: emRhythm($base-line-multi);
+  margin-bottom: typesettings.emRhythm(typesettings.$base-line-multi);
 
   >p {
 
     &:first-child {
-      @include setType(4);
-      margin-bottom: emRhythm(4, $ms-up1);
+      @include typesettings.setType(4);
+      margin-bottom: typesettings.emRhythm(4, typesettings.$ms-up1);
 
-      @include breakpoint(s) {
-        @include setType(6, $ms-up1);
+      @include mixins.breakpoint(s) {
+        @include typesettings.setType(6, typesettings.$ms-up1);
       }
     }
   }

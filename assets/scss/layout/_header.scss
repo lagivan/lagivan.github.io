@@ -1,3 +1,5 @@
+@use "../mixins";
+
 // ==========================================================================
 // Header
 // ==========================================================================
@@ -26,15 +28,15 @@
 .site-header--primary {
   width: 100px;
 
-  @include breakpoint(s) {
+  @include mixins.breakpoint(s) {
     width: 20%;
   }
 
-  @include breakpoint(m) {
+  @include mixins.breakpoint(m) {
     width: 16%;
   }
 
-  @include breakpoint(l) {
+  @include mixins.breakpoint(l) {
     width: 12%;
   }
 }

@@ -1,41 +1,44 @@
+@use "../variables";
+@use "../vendor/typesettings";
+
 // ==========================================================================
 // Suggested Tweet
 // ==========================================================================
 
 .entry-meta--suggested__tweet {
-  margin-bottom: emRhythm(8);
+  margin-bottom: typesettings.emRhythm(8);
 }
 
 .suggested-tweet--bubble {
   display: inline-block;
   position: relative;
   padding: 1em 1em 1.125em;
-  margin-bottom: emRhythm($base-line-multi);
+  margin-bottom: typesettings.emRhythm(typesettings.$base-line-multi);
   border-radius: 1em;
-  background-color: $white-dark;
+  background-color: variables.$white-dark;
 
   &:hover {
-    background-color: $white-darker;
+    background-color: variables.$white-darker;
 
     &::after {
-      border-color: $white-darker transparent;
+      border-color: variables.$white-darker transparent;
     }
 
     .suggested-tweet--bubble__text {
-      color: $color-text--color__dark;
+      color: variables.$color-text--color__dark;
     }
   }
 
   &:focus {
-    color: $white;
-    background-color: $color-link--color__focus;
+    color: variables.$white;
+    background-color: variables.$color-link--color__focus;
 
     &::after {
-      border-color: $color-link--color__focus transparent;
+      border-color: variables.$color-link--color__focus transparent;
     }
 
     .suggested-tweet--bubble__text {
-      color: $white;
+      color: variables.$white;
     }
   }
 
@@ -47,12 +50,12 @@
     z-index: 2;
     border-width: 20px 20px 0;
     border-style: solid;
-    border-color: $white-dark transparent;
+    border-color: variables.$white-dark transparent;
   }
 }
 
 .suggested-tweet--bubble__text {
-  color: $color-text--color;
+  color: variables.$color-text--color;
   transition: color 0.2s;
   backface-visibility: hidden;
 }
@@ -68,7 +71,7 @@
     .suggested-tweet--icon {
 
       .icon-foreground {
-        fill: $color-link--color__hover;
+        fill: variables.$color-link--color__hover;
       }
     }
   }
@@ -78,7 +81,7 @@
     .suggested-tweet--icon {
 
       .icon-foreground {
-        fill: $color-link--color__focus;
+        fill: variables.$color-link--color__focus;
       }
     }
   }
@@ -99,7 +102,7 @@
   }
 
   .icon-foreground {
-    fill: $color-link--color;
+    fill: variables.$color-link--color;
     transition: fill 0.2s;
     backface-visibility: hidden;
   }

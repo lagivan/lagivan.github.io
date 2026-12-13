@@ -1,20 +1,23 @@
+@use "fonts";
+@use "../variables";
+
 // ==========================================================================
 // Links
 // ==========================================================================
 
 a {
   @extend %font-open-sans-semibold;
-  color: $color-link--color;
+  color: variables.$color-link--color;
   text-decoration: none;
   transition: color 0.2s;
   backface-visibility: hidden;
 
   &:hover {
-    color: $color-link--color__hover;
+    color: variables.$color-link--color__hover;
   }
 
   &:focus {
-    color: $color-link--color__focus;
+    color: variables.$color-link--color__focus;
     outline: none;
   }
 }
@@ -30,11 +33,11 @@ h6 {
     color: inherit;
 
     &:hover {
-      color: $color-headings--color__hover;
+      color: variables.$color-headings--color__hover;
     }
 
     &:focus {
-      color: $color-headings--color__focus;
+      color: variables.$color-headings--color__focus;
     }
   }
 }

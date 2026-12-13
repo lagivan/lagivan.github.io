@@ -1,3 +1,4 @@
+@use "sass:color";
 // ==========================================================================
 // Variables
 // ==========================================================================
@@ -7,60 +8,60 @@
 
 // Reds
 $red: #e74c3c;
-$red-lightest: lighten($red, 36);
-$red-lighter: lighten($red, 24);
-$red-light: lighten($red, 12);
-$red-dark: darken($red, 12);
-$red-darker: darken($red, 24);
-$red-darkest: darken($red, 36);
+$red-lightest: color.adjust($red, $lightness: 36%);
+$red-lighter: color.adjust($red, $lightness: 24%);
+$red-light: color.adjust($red, $lightness: 12%);
+$red-dark: color.adjust($red, $lightness: -12%);
+$red-darker: color.adjust($red, $lightness: -24%);
+$red-darkest: color.adjust($red, $lightness: -36%);
 
 // Oranges
 $orange: #e67e22;
-$orange-lightest: lighten($orange, 36);
-$orange-lighter: lighten($orange, 24);
-$orange-light: lighten($orange, 12);
-$orange-dark: darken($orange, 12);
-$orange-darker: darken($orange, 24);
-$orange-darkest: darken($orange, 36);
+$orange-lightest: color.adjust($orange, $lightness: 36%);
+$orange-lighter: color.adjust($orange, $lightness: 24%);
+$orange-light: color.adjust($orange, $lightness: 12%);
+$orange-dark: color.adjust($orange, $lightness: -12%);
+$orange-darker: color.adjust($orange, $lightness: -24%);
+$orange-darkest: color.adjust($orange, $lightness: -36%);
 
 // Yellows
 $yellow: #f1c40f;
-$yellow-lightest: lighten($yellow, 36);
-$yellow-lighter: lighten($yellow, 24);
-$yellow-light: lighten($yellow, 12);
-$yellow-dark: darken($yellow, 12);
-$yellow-darker: darken($yellow, 24);
-$yellow-darkest: darken($yellow, 36);
+$yellow-lightest: color.adjust($yellow, $lightness: 36%);
+$yellow-lighter: color.adjust($yellow, $lightness: 24%);
+$yellow-light: color.adjust($yellow, $lightness: 12%);
+$yellow-dark: color.adjust($yellow, $lightness: -12%);
+$yellow-darker: color.adjust($yellow, $lightness: -24%);
+$yellow-darkest: color.adjust($yellow, $lightness: -36%);
 
 // Greens
 $green: #2ecc71;
-$green-lightest: lighten($green, 36);
-$green-lighter: lighten($green, 24);
-$green-light: lighten($green, 12);
-$green-dark: darken($green, 12);
-$green-darker: darken($green, 24);
-$green-darkest: darken($green, 36);
+$green-lightest: color.adjust($green, $lightness: 36%);
+$green-lighter: color.adjust($green, $lightness: 24%);
+$green-light: color.adjust($green, $lightness: 12%);
+$green-dark: color.adjust($green, $lightness: -12%);
+$green-darker: color.adjust($green, $lightness: -24%);
+$green-darkest: color.adjust($green, $lightness: -36%);
 
 // Blues
 $blue: #3498db;
-$blue-lightest: lighten($blue, 36);
-$blue-lighter: lighten($blue, 24);
-$blue-light: lighten($blue, 12);
-$blue-dark: darken($blue, 12);
-$blue-darker: darken($blue, 24);
-$blue-darkest: darken($blue, 36);
+$blue-lightest: color.adjust($blue, $lightness: 36%);
+$blue-lighter: color.adjust($blue, $lightness: 24%);
+$blue-light: color.adjust($blue, $lightness: 12%);
+$blue-dark: color.adjust($blue, $lightness: -12%);
+$blue-darker: color.adjust($blue, $lightness: -24%);
+$blue-darkest: color.adjust($blue, $lightness: -36%);
 
 // White, black, and grays
 $white: #fff;
 $white-dark: #f6f6f6;
 $white-darker: #eee;
 $gray: #808080;
-$gray-lightest: lighten($gray, 36);
-$gray-lighter: lighten($gray, 24);
-$gray-light: lighten($gray, 12);
-$gray-dark: darken($gray, 12);
-$gray-darker: darken($gray, 24);
-$gray-darkest: darken($gray, 36);
+$gray-lightest: color.adjust($gray, $lightness: 36%);
+$gray-lighter: color.adjust($gray, $lightness: 24%);
+$gray-light: color.adjust($gray, $lightness: 12%);
+$gray-dark: color.adjust($gray, $lightness: -12%);
+$gray-darker: color.adjust($gray, $lightness: -24%);
+$gray-darkest: color.adjust($gray, $lightness: -36%);
 $black-lighter: #111;
 $black-light: #090909;
 $black: #000;
@@ -68,8 +69,8 @@ $black: #000;
 
 // Text
 // ==========================================================================
-$color-text--color: mix($blue-dark, $gray-dark, 25%);
-$color-text--color__dark: mix($blue-darker, $gray-darker, 25%);
+$color-text--color: color.mix($blue-dark, $gray-dark, 25%);
+$color-text--color__dark: color.mix($blue-darker, $gray-darker, 25%);
 
 
 // Selection
@@ -158,7 +159,7 @@ $color-hr--color: $gray-lightest;
 
 // Secondary
 // ==========================================================================
-$color-secondary: mix($white, $white-dark);
+$color-secondary: color.mix($white, $white-dark);
 
 
 // Social buttons
@@ -170,7 +171,7 @@ $color-linkedin: #0077b5;
 
 // Footer
 // ==========================================================================
-$color-footer--color: mix($blue-lighter, $white-darker);
+$color-footer--color: color.mix($blue-lighter, $white-darker);
 
 
 // Typography (for Typesettings)

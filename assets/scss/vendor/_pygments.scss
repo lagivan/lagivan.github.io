@@ -1,10 +1,12 @@
+@use "typesettings";
+
 // ==========================================================================
 // Pygments styles
 // Courtesy of https://github.com/MozMorris/tomorrow-pygments
 // ==========================================================================
 
 .highlight  {
-  margin-bottom: emRhythm($base-line-multi);
+  margin-bottom: typesettings.emRhythm(typesettings.$base-line-multi);
   .hll {
     background-color: #d6d6d6;
   }

@@ -1,22 +1,29 @@
-@import "variables";
-@import "mixins";
-@import "vendor/normalize"; // https://github.com/necolas/normalize.css
-@import "vendor/flex-embed"; // https://github.com/suitcss/components-flex-embed
-@import "vendor/typesettings"; // https://typesettings.io/
-@import "base/alignment";
-@import "base/button";
-@import "base/fonts";
-@import "base/helper-classes";
-@import "base/info-boxes";
-@import "base/links";
-@import "base/media";
-@import "base/scaffolding";
-@import "base/suggested-tweet";
-@import "base/typography";
-@import "layout/header";
-@import "layout/navigation";
-@import "layout/primary";
-@import "layout/secondary";
-@import "layout/footer";
-@import "vendor/pygments";
-@import "template/404";
+@use "variables";
+@use "mixins";
+@use "vendor/normalize"; // https://github.com/necolas/normalize.css
+@use "vendor/flex-embed"; // https://github.com/suitcss/components-flex-embed
+// https://typesettings.io/ — must be the first load so the configuration applies
+@use "vendor/typesettings" with (
+  $base-vertical-unit: variables.$base-vertical-unit,
+  $base-line-multi: variables.$base-line-multi,
+  $base-font-size: variables.$base-font-size,
+  $ms-ratio: variables.$ms-ratio,
+  $load-typesetted: variables.$load-typesetted
+);
+@use "base/alignment";
+@use "base/fonts";
+@use "base/button";
+@use "base/helper-classes";
+@use "base/info-boxes";
+@use "base/links";
+@use "base/media";
+@use "base/scaffolding";
+@use "base/suggested-tweet";
+@use "base/typography";
+@use "layout/header";
+@use "layout/navigation";
+@use "layout/primary";
+@use "layout/secondary";
+@use "layout/footer";
+@use "vendor/pygments";
+@use "template/404" as template-404;

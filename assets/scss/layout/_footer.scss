@@ -1,13 +1,16 @@
+@use "../mixins";
+@use "../variables";
+
 // ==========================================================================
 // Footer
 // ==========================================================================
 
 .site-footer {
   text-align: center;
-  color: $color-footer--color;
-  text-shadow: 0 1px 1px rgba($color-text--color, 0.25);
+  color: variables.$color-footer--color;
+  text-shadow: 0 1px 1px rgba(variables.$color-text--color, 0.25);
 
-  @include breakpoint(l) {
+  @include mixins.breakpoint(l) {
     text-align: left;
   }
 }
@@ -19,7 +22,7 @@
 .site-footer--primary {
   display: inline-block;
 
-  @include breakpoint(l) {
+  @include mixins.breakpoint(l) {
     float: left;
     display: block;
   }
@@ -56,14 +59,14 @@
   }
 
   .icon-rss--background {
-    fill: $white;
+    fill: variables.$white;
     opacity: 0;
     transition: opacity 0.2s;
     backface-visibility: hidden;
   }
 
   .icon-rss--foreground {
-    fill: $color-footer--color;
+    fill: variables.$color-footer--color;
     transition: fill 0.2s;
     backface-visibility: hidden;
   }

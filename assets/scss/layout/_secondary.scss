@@ -1,11 +1,15 @@
+@use "../base/fonts";
+@use "../mixins";
+@use "../variables";
+
 // ==========================================================================
 // Secondary
 // ==========================================================================
 
 .secondary {
-  background-color: $color-secondary;
+  background-color: variables.$color-secondary;
 
-  @include breakpoint(l) {
+  @include mixins.breakpoint(l) {
     background-color: inherit;
   }
 }
@@ -15,13 +19,13 @@
   margin: 0 auto 6%;
   width: 75%;
 
-  @include breakpoint(s) {
+  @include mixins.breakpoint(s) {
     float: right;
     margin: 0 0 3% 3%;
     width: 150px;
   }
 
-  @include breakpoint(l) {
+  @include mixins.breakpoint(l) {
     margin: 0 0 6%;
     width: 100%;
   }
@@ -43,7 +47,7 @@
   }
 
   .icon-foreground {
-    fill: $color-link--color;
+    fill: variables.$color-link--color;
   }
 
   .secondary--icons--title {
@@ -60,13 +64,13 @@
     color: inherit;
 
     .icon-twitter--foreground {
-      fill: $color-twitter;
+      fill: variables.$color-twitter;
     }
     .icon-github--foreground {
-      fill: $color-github;
+      fill: variables.$color-github;
     }
     .icon-linkedin--foreground {
-      fill: $color-linkedin;
+      fill: variables.$color-linkedin;
     }
 
     .icon {
