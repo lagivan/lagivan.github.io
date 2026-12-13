@@ -35,8 +35,15 @@
   text-align: center;
 }
 
+// Equal spacing: items are icon-wide, as the hover labels are taken out of the flow
+.secondary--icons__item + .secondary--icons__item {
+  margin-left: 1.5em;
+}
+
 .secondary--icons__anchor {
   display: block;
+  position: relative;
+  padding-bottom: 1.2em; // room for the label below the icon
   color: inherit;
 
   .icon {
@@ -53,7 +60,12 @@
   .secondary--icons--title {
     @extend %font-open-sans-semibold;
     font-size: 85%;
-    display: block;
+    line-height: 1.2;
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
     opacity: 0;
     transition: opacity 0.2s;
     backface-visibility: hidden;
