@@ -23,7 +23,7 @@ markup:
       autoHeadingIDType: github
     renderer:
       hardWraps: false
-      unsafe: true
+      unsafe: false
       xhtml: false
 
 outputFormats:
@@ -40,6 +40,6 @@ security:
   enableInlineShortcodes: false
   http:
     methods:
-      - (?i)GET|POST
+      - (?i)GET
     urls:
-      - .*
+      - ^https://blog\.ivanlagunov\.com/feeds/
