@@ -1,6 +1,5 @@
 ---
 title: About
-permalink: /about/
 ---
 
 I am a technology and product leader with a background in enterprise software, product development, and cloud architecture.
@@ -19,4 +18,4 @@ I am based in the Netherlands, with a strong focus on building reliable, maintai
 
 ### Credits
 
-This website’s theme was originally developed by [David Ensinger](http://davidensinger.github.io/).
+This website’s theme was originally developed by [David Ensinger](https://davidensinger.github.io/).
