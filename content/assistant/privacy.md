@@ -31,8 +31,8 @@ deleted when access is revoked.
 
 **Revoking access and deletion.** Stop sharing a document with the assistant, or revoke access
 at [myaccount.google.com/permissions](https://myaccount.google.com/permissions). To request
-deletion of any stored data, use the contact form below.
+deletion of any stored data, get in touch as described below.
 
-**Contact.** Via the [contact form](/contact/).
+**Contact.** See the [contact page](/contact/).
 
 Last updated: 13 December 2026.
