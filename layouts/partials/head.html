@@ -34,7 +34,7 @@
   <link rel="manifest" href="/assets/favicons/manifest.json">
 
   {{ "<!-- Styles -->" | safeHTML }}
-  {{ $options := (dict "targetPath" "styles.css" "outputStyle" "compressed" "enableSourceMap" true) }}
+  {{ $options := (dict "transpiler" "dartsass" "targetPath" "styles.css" "outputStyle" "compressed" "enableSourceMap" true) }}
   {{ $style := resources.Get "scss/styles.scss" | toCSS $options }}
   <link rel="stylesheet" href="{{ $style.RelPermalink }}">
 </head>

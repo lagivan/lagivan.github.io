@@ -1,5 +1,5 @@
 baseURL: https://ivanlagunov.com
-languageCode: en
+locale: en
 title: Ivan Lagunov
 summaryLength: 20
 disableKinds:

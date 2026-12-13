@@ -11,7 +11,11 @@ To run the website locally for development:
     git clone https://github.com/lagivan/lagivan.github.io.git
     cd lagivan.github.io
     ```
-2.  Install Hugo (if you haven't already). Refer to the [Hugo documentation](https://gohugo.io/getting-started/installing/) for installation instructions.
+2.  Install Hugo and [Dart Sass](https://sass-lang.com/install/) (needed to compile the SCSS), e.g. on macOS:
+    ```bash
+    brew install hugo sass/sass/sass
+    ```
+    Refer to the [Hugo documentation](https://gohugo.io/getting-started/installing/) for other platforms.
 3.  Run the development server:
     ```bash
     hugo server

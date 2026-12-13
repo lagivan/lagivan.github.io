@@ -26,16 +26,28 @@ jobs:
     permissions:
       contents: read
     env:
-      HUGO_VERSION: 0.155.2
+      HUGO_VERSION: 0.172.2
+      DART_SASS_VERSION: 1.109.0
+      # Dart Sass publishes no checksums file; digest from the GitHub release asset
+      DART_SASS_SHA256: 0dfa237edc701f59aaaf2799a649ae7cf8f216b05b15fd52dc980fd2ab2910e8
     steps:
       - name: Install Hugo CLI
         working-directory: ${{ runner.temp }}
         run: |
           base="https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}"
-          deb="hugo_extended_${HUGO_VERSION}_linux-amd64.deb"
+          deb="hugo_${HUGO_VERSION}_linux-amd64.deb"
           wget -q "${base}/${deb}" "${base}/hugo_${HUGO_VERSION}_checksums.txt"
           grep " ${deb}\$" "hugo_${HUGO_VERSION}_checksums.txt" | sha256sum --check --strict
           sudo dpkg -i "${deb}"
+
+      - name: Install Dart Sass
+        working-directory: ${{ runner.temp }}
+        run: |
+          tarball="dart-sass-${DART_SASS_VERSION}-linux-x64.tar.gz"
+          wget -q "https://github.com/sass/dart-sass/releases/download/${DART_SASS_VERSION}/${tarball}"
+          echo "${DART_SASS_SHA256}  ${tarball}" | sha256sum --check --strict
+          tar -xzf "${tarball}"
+          echo "${RUNNER_TEMP}/dart-sass" >> "${GITHUB_PATH}"
 
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
