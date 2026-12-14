@@ -154,6 +154,25 @@ class RunTest(unittest.TestCase):
         self.assertEqual(len(existing_ids(self.dir)), 2)
 
 
+    def test_bulk_links_pause_between_fetches(self):
+        body = f"{POST_URL}\nhttps://www.linkedin.com/pulse/x-y-z/ | T | | 2025-01-02\n" \
+            "https://www.linkedin.com/pulse/a-b-c/ | U | | 2025-01-03"
+        with mock.patch.object(intake.time, "sleep") as sleep:
+            result = intake.run(body, 5, self.dir, fake_fetch, pause=2.0)
+        self.assertEqual(len(result.added), 3)
+        self.assertEqual(sleep.call_args_list, [mock.call(2.0), mock.call(2.0)])
+
+    def test_time_budget_defers_remaining_links(self):
+        intake.run(f"{POST_URL} | A", 1, self.dir, blocked)
+        body = f"{POST_URL}\nhttps://www.linkedin.com/pulse/x-y-z/ | T | | 2025-01-02"
+        result = intake.run(body, 2, self.dir, fake_fetch, budget=0)
+        self.assertEqual([i.linkedin_id for i in result.existing], [POST_ID])
+        self.assertEqual(result.added, [])
+        self.assertEqual([e.reason for e in result.errors], [intake.DEFERRED])
+        again = intake.run(body, 2, self.dir, fake_fetch, budget=60)
+        self.assertEqual(len(again.added), 1)
+        self.assertEqual(again.errors, [])
+
 class RenderTest(unittest.TestCase):
     def entry(self, title="Hello"):
         from datetime import datetime, timezone
@@ -204,7 +223,7 @@ class MainTest(unittest.TestCase):
             }
             real_run = intake.run
             with mock.patch.dict(os.environ, env, clear=False), mock.patch.object(
-                intake, "run", lambda b, n, c: real_run(b, n, c, blocked)
+                intake, "run", lambda b, n, c, **kw: real_run(b, n, c, blocked, **kw)
             ):
                 self.assertEqual(intake.main(), 0)
             out = (d / "out").read_text().splitlines()

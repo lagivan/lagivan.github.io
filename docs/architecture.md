@@ -109,6 +109,9 @@ rendered at build time; no data is fetched in the browser.
     comment and closes the issue if nothing needs fixing. A link that can't
     be processed, or an issue with no link at all, is listed under "Needs
     attention" and keeps the issue open; the other links still go through.
+    Many links can go in one issue (for a backfill): the bot pauses 2 s
+    between links and, after a 20-minute budget, lists the rest as "not
+    processed yet" so an edit continues the batch.
     If the job itself fails, the status comment links the failed run and
     asks for an edit to retry.
   - `deploy` job: calls `hugo.yaml` with the new commit (a push made with

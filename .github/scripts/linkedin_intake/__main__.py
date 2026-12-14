@@ -2,6 +2,7 @@
 
 import os
 import sys
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,6 +16,9 @@ from .parse import Item, LineError, parse_issue_body, post_datetime
 MARKER = "<!-- linkedin-intake -->"
 LIVE_HEADING = "**Live on [ivanlagunov.com](https://ivanlagunov.com/)**"
 NO_LINKS = "No LinkedIn link found — add one link per line"
+DEFERRED = "not processed yet (time limit) — edit this issue to continue"
+FETCH_PAUSE = 2.0  # seconds between links, so a large backfill isn't throttled by LinkedIn
+TIME_BUDGET = 1200.0  # seconds; leaves room for commit and push within the job timeout
 
 
 @dataclass
@@ -32,17 +36,33 @@ def _needs_fetch(item: Item) -> bool:
     return not complete
 
 
-def run(body: str, issue_number: int, content_dir: Path, fetch: Fetcher | None = None) -> Result:
+def run(
+    body: str,
+    issue_number: int,
+    content_dir: Path,
+    fetch: Fetcher | None = None,
+    *,
+    pause: float = 0.0,
+    budget: float | None = None,
+) -> Result:
     items, errors = parse_issue_body(body)
     result = Result(errors=list(errors))
     if not items and not errors:
         result.errors.append(LineError("", NO_LINKS))
     known = existing_ids(content_dir) if content_dir.is_dir() else set()
+    start = time.monotonic()
+    processed = 0
 
     for item in items:
         if item.linkedin_id in known:
             result.existing.append(item)
             continue
+        if budget is not None and time.monotonic() - start >= budget:
+            result.errors.append(LineError(item.line, DEFERRED))
+            continue
+        if processed and pause:
+            time.sleep(pause)
+        processed += 1
         try:
             outcome, note = _process(item, issue_number, content_dir, fetch)
         except (ValueError, OSError) as exc:
@@ -144,7 +164,9 @@ def _write_env_file(var: str, text: str) -> None:
 def main() -> int:
     issue_number = int(os.environ["ISSUE_NUMBER"])
     content_dir = Path(os.environ.get("CONTENT_DIR", "content/linkedin"))
-    result = run(os.environ.get("ISSUE_BODY", ""), issue_number, content_dir)
+    result = run(
+        os.environ.get("ISSUE_BODY", ""), issue_number, content_dir, pause=FETCH_PAUSE, budget=TIME_BUDGET
+    )
 
     _write_env_file("COMMENT_FILE", render_comment(result, live=False))
     _write_env_file("COMMENT_LIVE_FILE", render_comment(result, live=True))
