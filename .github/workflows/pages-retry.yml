@@ -1,7 +1,7 @@
-# Re-run the failed jobs of a failed deploy once, after a short wait.
-# GitHub Pages deploys sometimes fail transiently; if the retry fails too,
-# GitHub emails the owner about the failed run.
-name: Retry failed Pages deploy
+# Re-run the failed jobs of a failed run once, after a short wait.
+# Deploys sometimes fail transiently; if the retry fails too, GitHub emails
+# the owner about the failed run.
+name: Retry failed deploy
 
 on:
   workflow_run:
@@ -11,38 +11,17 @@ on:
 # No permissions by default; each job requests only what it needs
 permissions: {}
 
-# Default to bash
-defaults:
-  run:
-    shell: bash
-
 jobs:
   retry:
-    # First attempts only, and only runs of this repository's own code
-    if: >-
-      github.event.workflow_run.conclusion == 'failure' &&
-      github.event.workflow_run.run_attempt == 1 &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      contains(fromJSON('["push", "workflow_dispatch", "issues"]'), github.event.workflow_run.event)
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       actions: write
     steps:
-      - name: Re-run failed jobs
-        env:
+      - env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
-          WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
         run: |
-          if [ "$WORKFLOW_NAME" = "LinkedIn intake" ]; then
-            # Retry only a failed deploy, not a failed intake or report
-            failed_deploy_jobs="$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json jobs \
-              --jq '[.jobs[] | select(.conclusion == "failure" and (.name == "deploy" or (.name | startswith("deploy / "))))] | length')"
-            if [ "$failed_deploy_jobs" = "0" ]; then
-              echo "The deploy job of run ${RUN_ID} did not fail; nothing to retry"
-              exit 0
-            fi
-          fi
           sleep 60
-          gh run rerun "$RUN_ID" --failed --repo "$GITHUB_REPOSITORY"
+          gh run rerun "$RUN_ID" --failed -R "$GITHUB_REPOSITORY"

@@ -1,63 +1,39 @@
-// Progressive enhancement: replaces the "Older posts" link with a
-// "Show 5 more" button that loads the next page's items in place.
-// Any failure falls back to plain navigation to the next page.
+// Progressive enhancement: swap the "Older posts" link for a "Show 5 more"
+// button that appends the next page's items in place. On any failure it
+// falls back to opening the next page.
 (function () {
   "use strict";
+  var feed = document.getElementById("feed");
+  var older = document.querySelector(".feed-pager a[rel=next]");
+  if (!feed || !older) return;
 
-  document.addEventListener("DOMContentLoaded", function () {
-    var feed = document.getElementById("feed");
-    var pager = document.querySelector(".feed-pager");
-    var older = pager && pager.querySelector("a[rel=next]");
-    if (!feed || !older) return;
+  var next = older.href;
+  var button = document.createElement("button");
+  button.type = "button";
+  button.textContent = "Show 5 more";
+  older.replaceWith(button);
 
-    // Keep "Newer posts" (if any) visible; hide only what the button replaces.
-    older.hidden = true;
-    if (!pager.querySelector("a:not([hidden])")) pager.hidden = true;
-
-    var nextUrl = older.href;
-    var wrap = document.createElement("div");
-    wrap.className = "feed-more";
-    var button = document.createElement("button");
-    button.type = "button";
-    button.textContent = "Show 5 more";
-    wrap.appendChild(button);
-    feed.after(wrap);
-
-    function fail() {
-      location.href = nextUrl;
-    }
-
-    button.addEventListener("click", function () {
-      button.disabled = true;
-      fetch(nextUrl, { credentials: "same-origin" })
-        .then(function (res) {
-          if (!res.ok || new URL(res.url).origin !== location.origin) {
-            throw new Error("unexpected response");
-          }
-          return res.text().then(function (text) {
-            return { text: text, url: res.url };
-          });
-        })
-        .then(function (page) {
-          var doc = new DOMParser().parseFromString(page.text, "text/html");
-          var nodes = doc.querySelectorAll("#feed > .feed-item");
-          if (!nodes.length) throw new Error("no items");
-          nodes.forEach(function (node) {
-            feed.appendChild(document.importNode(node, true));
-          });
-          var link = feed.children[feed.children.length - nodes.length]
-            .querySelector(".feed-title a");
-          if (link) link.focus();
-
-          var next = doc.querySelector(".feed-pager a[rel=next]");
-          if (next) {
-            nextUrl = new URL(next.getAttribute("href"), page.url).href;
-            button.disabled = false;
-          } else {
-            wrap.remove();
-          }
-        })
-        .catch(fail);
-    });
+  button.addEventListener("click", function () {
+    button.disabled = true;
+    fetch(next)
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.status);
+        return res.text();
+      })
+      .then(function (html) {
+        var page = new DOMParser().parseFromString(html, "text/html");
+        var items = page.querySelectorAll("#feed > li");
+        if (!items.length) throw new Error("no items");
+        items.forEach(function (li) { feed.appendChild(document.adoptNode(li)); });
+        items[0].querySelector("h2 a").focus();
+        var more = page.querySelector(".feed-pager a[rel=next]");
+        if (more) {
+          next = new URL(more.getAttribute("href"), next).href;
+          button.disabled = false;
+        } else {
+          button.remove();
+        }
+      })
+      .catch(function () { location.href = next; });
   });
 })();

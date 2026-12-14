@@ -6,14 +6,12 @@
     {{- if $items }}
     {{- $pager := .Paginate $items.ByDate.Reverse }}
     <ol class="feed" id="feed">
-      {{- range $i, $p := $pager.Pages }}
-      {{- partial "feed-item.html" (dict "page" $p "first" (and (eq $pager.PageNumber 1) (eq $i 0))) }}
-      {{- end }}
+      {{- range $pager.Pages }}{{ partial "feed-item.html" . }}{{ end }}
     </ol>
     {{- if or $pager.HasNext $pager.HasPrev }}
     <nav class="feed-pager" aria-label="Pagination">
-      {{- if $pager.HasPrev }}<a rel="prev" class="feed-pager__newer" href="{{ $pager.Prev.URL }}">Newer posts</a>{{ end }}
-      {{- if $pager.HasNext }}<a rel="next" class="feed-pager__older" href="{{ $pager.Next.URL }}">Older posts</a>{{ end }}
+      {{- if $pager.HasPrev }}<a rel="prev" href="{{ $pager.Prev.URL }}">Newer posts</a>{{ end }}
+      {{- if $pager.HasNext }}<a rel="next" href="{{ $pager.Next.URL }}">Older posts</a>{{ end }}
     </nav>
     {{- end }}
     {{- if $pager.HasNext }}
@@ -22,7 +20,7 @@
     {{- end }}
     {{- end }}
     {{- else }}
-    <p class="feed-empty"><a href="https://www.linkedin.com/in/lagivan" rel="noopener">Follow my posts on LinkedIn</a></p>
+    <p><a href="https://www.linkedin.com/in/lagivan">Follow my posts on LinkedIn</a></p>
     {{- end }}
     <p class="feed-archive">Older writing lives in the <a href="https://blog.ivanlagunov.com/">blog archive</a>.</p>
   </div>

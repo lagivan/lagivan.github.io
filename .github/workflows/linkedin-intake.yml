@@ -2,186 +2,86 @@
 # them to `source`, deploy the site and report back on the issue.
 #
 # Security: only open issues by the repository owner with the `linkedin`
-# label are processed. Issue text and anything derived from it reach the
-# shell only through `env:`, never inline in `run:`.
+# label are processed. Issue text reaches the shell only through `env:`.
 name: LinkedIn intake
 
 on:
   issues:
-    types: [opened, edited, reopened, labeled]
+    types: [opened, edited, reopened]
 
 # No permissions by default; each job requests only what it needs
 permissions: {}
 
-# One run per issue at a time; the push step rebases and retries for races
-# between different issues
 concurrency:
   group: linkedin-intake-${{ github.event.issue.number }}
-  cancel-in-progress: false
-
-# Default to bash
-defaults:
-  run:
-    shell: bash
 
 jobs:
   intake:
     if: >-
       github.event.issue.state == 'open' &&
       github.event.issue.user.login == github.repository_owner &&
-      contains(github.event.issue.labels.*.name, 'linkedin') &&
-      (github.event.action != 'labeled' || github.event.label.name == 'linkedin')
+      contains(github.event.issue.labels.*.name, 'linkedin')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: write
       issues: write
     outputs:
-      added: ${{ steps.run.outputs.added || '0' }}
-      errors: ${{ steps.run.outputs.errors || '0' }}
-      sha: ${{ steps.commit.outputs.sha }}
-      comment: ${{ steps.comments.outputs.comment }}
-      comment_live: ${{ steps.comments.outputs.comment_live }}
+      added: ${{ steps.run.outputs.added }}
+      errors: ${{ steps.run.outputs.errors }}
+      sha: ${{ steps.push.outputs.sha }}
+    env:
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
     steps:
-      - name: Check the issue still needs intake
-        id: state
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          EVENT_ACTION: ${{ github.event.action }}
-        run: |
-          state="$(gh issue view "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --json state -q .state)"
-          echo "Issue #${ISSUE_NUMBER} is ${state}"
-          proceed=false
-          if [ "$state" = "OPEN" ]; then
-            proceed=true
-            # An issue created from the form fires `opened` and `labeled`, in
-            # no guaranteed order. The per-issue concurrency group runs them one
-            # after the other, and whichever runs first leaves a status comment,
-            # so skip either event once that comment exists. `opened` fires only
-            # once, and a blank issue labelled later has no comment yet.
-            # `edited` and `reopened` always re-run.
-            if [ "$EVENT_ACTION" = "opened" ] || [ "$EVENT_ACTION" = "labeled" ]; then
-              status_comments="$(
-                gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/comments?per_page=100" \
-                  --jq '.[] | select(.user.login == "github-actions[bot]" and (.body // "" | contains("<!-- linkedin-intake -->"))) | .id'
-              )"
-              if [ -n "$status_comments" ]; then
-                echo "Issue #${ISSUE_NUMBER} already has an intake status comment; skipping duplicate ${EVENT_ACTION} run"
-                proceed=false
-              fi
-            fi
-          fi
-          echo "proceed=${proceed}" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout
-        if: steps.state.outputs.proceed == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: source
           # Needed to push the new bundles (this job only)
           persist-credentials: true
 
-      - name: Run intake unit tests
-        if: steps.state.outputs.proceed == 'true'
-        run: python3 -m unittest discover -s .github/scripts/tests -t .github/scripts
+      - name: Test
+        run: python3 -m unittest discover -s .github/scripts
 
       - name: Run intake
         id: run
-        if: steps.state.outputs.proceed == 'true'
-        working-directory: .github/scripts
         env:
           ISSUE_BODY: ${{ github.event.issue.body }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          CONTENT_DIR: ${{ github.workspace }}/content/linkedin
+          CONTENT_DIR: content/linkedin
           COMMENT_FILE: ${{ runner.temp }}/comment.md
-          COMMENT_LIVE_FILE: ${{ runner.temp }}/comment-live.md
-        run: python3 -m linkedin_intake
-
-      - name: Export comments
-        id: comments
-        if: steps.state.outputs.proceed == 'true'
-        env:
-          COMMENT_FILE: ${{ runner.temp }}/comment.md
-          COMMENT_LIVE_FILE: ${{ runner.temp }}/comment-live.md
-        run: |
-          {
-            delimiter="EOF_$(openssl rand -hex 16)"
-            echo "comment<<${delimiter}"
-            printf '%s\n' "$(cat "$COMMENT_FILE")"
-            echo "${delimiter}"
-            delimiter="EOF_$(openssl rand -hex 16)"
-            echo "comment_live<<${delimiter}"
-            printf '%s\n' "$(cat "$COMMENT_LIVE_FILE")"
-            echo "${delimiter}"
-          } >> "$GITHUB_OUTPUT"
+        run: python3 .github/scripts/linkedin_intake.py
 
       - name: Commit and push
-        id: commit
-        if: steps.state.outputs.proceed == 'true' && steps.run.outputs.added != '0'
-        env:
-          COMMIT_MESSAGE: ${{ steps.run.outputs.commit_message }}
+        id: push
+        if: steps.run.outputs.added != '0'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- content/linkedin
-          git commit -m "$COMMIT_MESSAGE"
-          for retry in 0 1 2 3; do
-            if [ "$retry" -gt 0 ]; then
-              echo "Push rejected; rebasing onto origin/source (retry ${retry} of 3)"
-              sleep $((retry * 5))
-              if ! git pull --rebase origin source; then
-                git rebase --abort || true
-                continue
-              fi
-            fi
-            if git push origin HEAD:source; then
-              echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
+          git add content/linkedin
+          git commit -m "Add LinkedIn items from #${ISSUE_NUMBER}"
+          # Another push may land first; new bundles never conflict, so rebase and retry
+          for attempt in 1 2 3; do
+            git push origin HEAD:source && break
+            [ "$attempt" = 3 ] && exit 1
+            sleep 5
+            git pull --rebase origin source
           done
-          echo "::error::Could not push to source after 3 retries"
-          exit 1
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Report (nothing new to deploy)
-        if: steps.state.outputs.proceed == 'true' && steps.run.outputs.added == '0'
+      - name: Comment
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ADDED: ${{ steps.run.outputs.added }}
           ERRORS: ${{ steps.run.outputs.errors }}
-          COMMENT_FILE: ${{ runner.temp }}/comment.md
         run: |
-          bash .github/scripts/upsert-comment.sh "$ISSUE_NUMBER" "$COMMENT_FILE"
-          if [ "$ERRORS" = "0" ]; then
-            gh issue close "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY"
+          gh issue comment "$ISSUE_NUMBER" -R "$GITHUB_REPOSITORY" -F "$RUNNER_TEMP/comment.md"
+          if [ "$ADDED" = 0 ] && [ "$ERRORS" = 0 ]; then
+            gh issue close "$ISSUE_NUMBER" -R "$GITHUB_REPOSITORY"
           fi
 
-      # The main checkout may be what failed, so fetch the comment script
-      # into its own directory, without credentials
-      - name: Checkout comment script (intake failed)
-        if: failure() && steps.state.outputs.proceed == 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: source
-          path: intake-failure
-          persist-credentials: false
-          sparse-checkout: .github/scripts
-          sparse-checkout-cone-mode: true
-
-      - name: Report (intake failed)
-        if: failure() && steps.state.outputs.proceed == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-        run: |
-          body_file="${RUNNER_TEMP}/comment-failed.md"
-          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          printf '<!-- linkedin-intake -->\n\n⚠️ Intake failed: %s. Edit the issue to retry.\n' "$run_url" > "$body_file"
-          bash intake-failure/.github/scripts/upsert-comment.sh "$ISSUE_NUMBER" "$body_file"
-
+  # A push made with GITHUB_TOKEN doesn't trigger the push deploy, so call it
   deploy:
     needs: intake
-    if: needs.intake.outputs.added != '0'
+    if: always() && needs.intake.outputs.sha != ''
     uses: ./.github/workflows/hugo.yaml
     with:
       ref: ${{ needs.intake.outputs.sha }}
@@ -192,46 +92,18 @@ jobs:
 
   report:
     needs: [intake, deploy]
-    if: always() && needs.intake.result == 'success' && needs.intake.outputs.added != '0'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      # contents: read only to check out upsert-comment.sh
-      contents: read
       issues: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.intake.outputs.sha }}
-          persist-credentials: false
-          sparse-checkout: .github/scripts
-          sparse-checkout-cone-mode: true
-
-      - name: Comment and close
-        env:
+      - env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
-          DEPLOY_RESULT: ${{ needs.deploy.result }}
           ERRORS: ${{ needs.intake.outputs.errors }}
-          COMMENT: ${{ needs.intake.outputs.comment }}
-          COMMENT_LIVE: ${{ needs.intake.outputs.comment_live }}
         run: |
-          body_file="${RUNNER_TEMP}/comment.md"
-          if [ "$DEPLOY_RESULT" = "success" ]; then
-            printf '%s\n' "$COMMENT_LIVE" > "$body_file"
-            bash .github/scripts/upsert-comment.sh "$ISSUE_NUMBER" "$body_file"
-            if [ "$ERRORS" = "0" ]; then
-              gh issue close "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY"
-            fi
+          if [ "$ERRORS" = 0 ]; then
+            gh issue close "$ISSUE_NUMBER" -R "$GITHUB_REPOSITORY" -c "✅ Live on https://ivanlagunov.com/"
           else
-            run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-            if [ "$DEPLOY_RESULT" = "cancelled" ]; then
-              printf '%s\n\n⚠️ Committed, but the deploy was cancelled (likely superseded by a newer deploy): %s\n' \
-                "$COMMENT" "$run_url" > "$body_file"
-            else
-              printf '%s\n\n⚠️ Committed, but the deploy failed: %s. It is retried automatically once; GitHub emails you if that fails too.\n' \
-                "$COMMENT" "$run_url" > "$body_file"
-            fi
-            bash .github/scripts/upsert-comment.sh "$ISSUE_NUMBER" "$body_file"
+            gh issue comment "$ISSUE_NUMBER" -R "$GITHUB_REPOSITORY" -b "✅ The added items are live on https://ivanlagunov.com/. Fix the lines under **Needs attention** to add the rest."
           fi

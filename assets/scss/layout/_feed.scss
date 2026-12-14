@@ -1,12 +1,8 @@
 @use "../base/fonts";
 @use "../variables";
 
-// ==========================================================================
 // Home page feed (LinkedIn items)
 // ==========================================================================
-
-$feed-hairline: #eceff1;
-$feed-shade: rgba(36, 48, 58, 0.62);
 
 .feed {
   margin: 0;
@@ -18,17 +14,12 @@ $feed-shade: rgba(36, 48, 58, 0.62);
   display: grid;
   grid-template-columns: 184px minmax(0, 1fr);
   gap: 26px;
-  margin: 0;
   padding: 26px 0;
-  border-top: 1px solid $feed-hairline;
+  border-top: 1px solid #eceff1;
 
   &:first-child {
     padding-top: 0;
     border-top: 0;
-  }
-
-  &:last-child {
-    padding-bottom: 0;
   }
 
   @media (max-width: 599px) {
@@ -38,8 +29,6 @@ $feed-shade: rgba(36, 48, 58, 0.62);
   }
 }
 
-// Thumbnail
-// ==========================================================================
 .feed-thumb {
   position: relative;
   display: block;
@@ -53,7 +42,6 @@ $feed-shade: rgba(36, 48, 58, 0.62);
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: transform 0.45s;
   }
 }
 
@@ -63,29 +51,10 @@ $feed-shade: rgba(36, 48, 58, 0.62);
   display: flex;
   align-items: center;
   justify-content: center;
-  background:
-    variables.$wave-white,
-    linear-gradient(135deg, variables.$green, variables.$blue);
+  background: variables.$wave-white, linear-gradient(135deg, variables.$green, variables.$blue);
 
   > img {
     width: 34%;
-    height: auto;
-    transition: transform 0.45s;
-  }
-}
-
-.ph-label {
-  @extend %font-open-sans-semibold;
-  position: absolute;
-  bottom: 8px;
-  left: 10px;
-  font-size: 0.56rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.9);
-
-  @media (max-width: 599px) {
-    display: none;
   }
 }
 
@@ -96,57 +65,23 @@ $feed-shade: rgba(36, 48, 58, 0.62);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 8px;
   text-align: center;
   font-size: 0.68rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: variables.$white;
-  background: $feed-shade;
+  background: rgba(36, 48, 58, 0.62);
   opacity: 0;
   transition: opacity 0.25s;
 
-  > span::after {
-    content: " \2197";
+  .feed-thumb:hover &,
+  .feed-item:focus-within & {
+    opacity: 1;
   }
 
   @media (max-width: 599px) {
     font-size: 0.52rem;
   }
-}
-
-.feed-thumb:hover .feed-overlay,
-.feed-item:focus-within .feed-overlay {
-  opacity: 1;
-}
-
-.feed-thumb:hover > img,
-.feed-thumb:hover .feed-ph > img,
-.feed-item:focus-within .feed-thumb > img,
-.feed-item:focus-within .feed-ph > img {
-  transform: scale(1.06);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .feed-overlay,
-  .feed-thumb > img,
-  .feed-ph > img {
-    transition: none;
-  }
-
-  .feed-thumb:hover > img,
-  .feed-thumb:hover .feed-ph > img,
-  .feed-item:focus-within .feed-thumb > img,
-  .feed-item:focus-within .feed-ph > img {
-    transform: none;
-  }
-}
-
-// Text column
-// ==========================================================================
-.feed-body {
-  min-width: 0;
-  padding-top: 4px;
 }
 
 .feed-meta {
@@ -162,7 +97,6 @@ $feed-shade: rgba(36, 48, 58, 0.62);
   .icon {
     width: 13px;
     height: 13px;
-    flex: none;
   }
 
   .icon-foreground {
@@ -170,27 +104,26 @@ $feed-shade: rgba(36, 48, 58, 0.62);
   }
 }
 
-.feed-title {
-  @extend %font-open-sans-semibold;
+// Clamp title and excerpt so rows stay compact
+%clamp {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
   overflow: hidden;
+}
+
+.feed-title {
+  @extend %font-open-sans-semibold;
+  @extend %clamp;
+  -webkit-line-clamp: 2;
   margin: 0 0 0.4em;
   font-size: 1.12rem;
   line-height: 1.32;
-  color: variables.$color-headings--color;
 
   a {
-    color: inherit;
+    color: variables.$color-headings--color;
 
     &:hover {
       color: variables.$blue-dark;
-    }
-
-    &:focus {
-      color: variables.$color-link--color__focus;
     }
   }
 
@@ -200,44 +133,27 @@ $feed-shade: rgba(36, 48, 58, 0.62);
 }
 
 .feed-excerpt {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
+  @extend %clamp;
   -webkit-line-clamp: 3;
-  line-clamp: 3;
-  overflow: hidden;
   margin: 0;
   font-size: 0.86rem;
   line-height: 1.55;
-  color: variables.$color-text--color;
 
   @media (max-width: 599px) {
-    font-size: 0.8rem;
     -webkit-line-clamp: 2;
-    line-clamp: 2;
+    font-size: 0.8rem;
   }
 }
 
-// Pager, empty state, archive line
-// ==========================================================================
 .feed-pager {
   display: flex;
   justify-content: center;
   gap: 1.6em;
   margin-top: 2.2em;
-}
 
-.feed-pager[hidden],
-.feed-pager a[hidden] {
-  display: none;
-}
-
-.feed-more {
-  margin-top: 2.2em;
-  text-align: center;
-
+  // "Show 5 more", added by load-more.js
   button {
     @extend %font-open-sans-semibold;
-    margin: 0;
     padding: 0.7em 1.8em;
     border: 1px solid #cfe3f3;
     border-radius: 999px;
@@ -247,7 +163,6 @@ $feed-shade: rgba(36, 48, 58, 0.62);
     text-transform: uppercase;
     color: variables.$blue;
     cursor: pointer;
-    transition: background-color 0.25s, color 0.25s;
 
     &:hover,
     &:focus-visible {
@@ -259,15 +174,7 @@ $feed-shade: rgba(36, 48, 58, 0.62);
       opacity: 0.6;
       cursor: progress;
     }
-
-    @media (prefers-reduced-motion: reduce) {
-      transition: none;
-    }
   }
-}
-
-.feed-empty {
-  margin: 0;
 }
 
 .feed-archive {

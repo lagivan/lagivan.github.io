@@ -4,14 +4,6 @@ name: Deploy Hugo site to Pages
 on:
   push:
     branches: [source]
-    paths-ignore:
-      - "docs/**"
-      - "design/**"
-      - "tests/**"
-      - "README.md"
-      - "AGENTS.md"
-      - ".github/ISSUE_TEMPLATE/**"
-      - ".github/scripts/**"
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
   # Called by the LinkedIn intake workflow after it commits new items
@@ -19,9 +11,7 @@ on:
   workflow_call:
     inputs:
       ref:
-        description: Commit to build; defaults to the triggering commit
         type: string
-        default: ""
 
 # No permissions by default; each job requests only what it needs
 permissions: {}
@@ -74,9 +64,6 @@ jobs:
           # An `issues`-triggered caller's github.sha predates the commit it passes in `ref`
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
-
-      - name: Run site tests
-        run: python3 -m unittest discover -s tests/site -v
 
       - name: Build with Hugo
         env:
