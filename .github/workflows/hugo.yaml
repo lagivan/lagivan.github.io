@@ -2,8 +2,26 @@
 name: Deploy Hugo site to Pages
 
 on:
+  push:
+    branches: [source]
+    paths-ignore:
+      - "docs/**"
+      - "design/**"
+      - "tests/**"
+      - "README.md"
+      - "AGENTS.md"
+      - ".github/ISSUE_TEMPLATE/**"
+      - ".github/scripts/**"
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
+  # Called by the LinkedIn intake workflow after it commits new items
+  # (a push made with GITHUB_TOKEN does not trigger `push` workflows)
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to build; defaults to the triggering commit
+        type: string
+        default: ""
 
 # No permissions by default; each job requests only what it needs
 permissions: {}
@@ -23,6 +41,7 @@ jobs:
   # Build job
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     env:
@@ -35,8 +54,8 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           base="https://github.com/gohugoio/hugo/releases/download/v${HUGO_VERSION}"
-          deb="hugo_${HUGO_VERSION}_linux-amd64.deb"
-          wget -q "${base}/${deb}" "${base}/hugo_${HUGO_VERSION}_checksums.txt"
+          deb="hugo_extended_${HUGO_VERSION}_linux-amd64.deb"
+          wget -q --tries=3 --waitretry=5 --retry-connrefused "${base}/${deb}" "${base}/hugo_${HUGO_VERSION}_checksums.txt"
           grep " ${deb}\$" "hugo_${HUGO_VERSION}_checksums.txt" | sha256sum --check --strict
           sudo dpkg -i "${deb}"
 
@@ -44,7 +63,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           tarball="dart-sass-${DART_SASS_VERSION}-linux-x64.tar.gz"
-          wget -q "https://github.com/sass/dart-sass/releases/download/${DART_SASS_VERSION}/${tarball}"
+          wget -q --tries=3 --waitretry=5 --retry-connrefused "https://github.com/sass/dart-sass/releases/download/${DART_SASS_VERSION}/${tarball}"
           echo "${DART_SASS_SHA256}  ${tarball}" | sha256sum --check --strict
           tar -xzf "${tarball}"
           echo "${RUNNER_TEMP}/dart-sass" >> "${GITHUB_PATH}"
@@ -52,7 +71,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # An `issues`-triggered caller's github.sha predates the commit it passes in `ref`
+          ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
+
+      - name: Run site tests
+        run: python3 -m unittest discover -s tests/site -v
 
       - name: Build with Hugo
         env:
@@ -71,6 +95,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: build
     permissions:
       pages: write

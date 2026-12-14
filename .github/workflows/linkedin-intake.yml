@@ -1,0 +1,189 @@
+# Turn an "Add LinkedIn post" issue into content/linkedin/ bundles, commit
+# them to `source`, deploy the site and report back on the issue.
+#
+# Security: only open issues by the repository owner with the `linkedin`
+# label are processed. Issue text and anything derived from it reach the
+# shell only through `env:`, never inline in `run:`.
+name: LinkedIn intake
+
+on:
+  issues:
+    types: [opened, edited, reopened, labeled]
+
+# No permissions by default; each job requests only what it needs
+permissions: {}
+
+# One run per issue at a time; the push step rebases and retries for races
+# between different issues
+concurrency:
+  group: linkedin-intake-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+# Default to bash
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  intake:
+    if: >-
+      github.event.issue.state == 'open' &&
+      github.event.issue.user.login == github.repository_owner &&
+      contains(github.event.issue.labels.*.name, 'linkedin') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'linkedin')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+    outputs:
+      added: ${{ steps.run.outputs.added || '0' }}
+      errors: ${{ steps.run.outputs.errors || '0' }}
+      sha: ${{ steps.commit.outputs.sha }}
+      comment: ${{ steps.comments.outputs.comment }}
+      comment_live: ${{ steps.comments.outputs.comment_live }}
+    steps:
+      - name: Check the issue is still open
+        id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          state="$(gh issue view "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --json state -q .state)"
+          echo "Issue #${ISSUE_NUMBER} is ${state}"
+          if [ "$state" = "OPEN" ]; then
+            echo "open=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "open=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout
+        if: steps.state.outputs.open == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: source
+          # Needed to push the new bundles (this job only)
+          persist-credentials: true
+
+      - name: Run intake unit tests
+        if: steps.state.outputs.open == 'true'
+        run: python3 -m unittest discover -s .github/scripts/tests -t .github/scripts
+
+      - name: Run intake
+        id: run
+        if: steps.state.outputs.open == 'true'
+        working-directory: .github/scripts
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          CONTENT_DIR: ${{ github.workspace }}/content/linkedin
+          COMMENT_FILE: ${{ runner.temp }}/comment.md
+          COMMENT_LIVE_FILE: ${{ runner.temp }}/comment-live.md
+        run: python3 -m linkedin_intake
+
+      - name: Export comments
+        id: comments
+        if: steps.state.outputs.open == 'true'
+        env:
+          COMMENT_FILE: ${{ runner.temp }}/comment.md
+          COMMENT_LIVE_FILE: ${{ runner.temp }}/comment-live.md
+        run: |
+          {
+            delimiter="EOF_$(openssl rand -hex 16)"
+            echo "comment<<${delimiter}"
+            printf '%s\n' "$(cat "$COMMENT_FILE")"
+            echo "${delimiter}"
+            delimiter="EOF_$(openssl rand -hex 16)"
+            echo "comment_live<<${delimiter}"
+            printf '%s\n' "$(cat "$COMMENT_LIVE_FILE")"
+            echo "${delimiter}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Commit and push
+        id: commit
+        if: steps.state.outputs.open == 'true' && steps.run.outputs.added != '0'
+        env:
+          COMMIT_MESSAGE: ${{ steps.run.outputs.commit_message }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- content/linkedin
+          git commit -m "$COMMIT_MESSAGE"
+          for retry in 0 1 2 3; do
+            if [ "$retry" -gt 0 ]; then
+              echo "Push rejected; rebasing onto origin/source (retry ${retry} of 3)"
+              sleep $((retry * 5))
+              git pull --rebase origin source
+            fi
+            if git push origin HEAD:source; then
+              echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::error::Could not push to source after 3 retries"
+          exit 1
+
+      - name: Report (nothing new to deploy)
+        if: steps.state.outputs.open == 'true' && steps.run.outputs.added == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ERRORS: ${{ steps.run.outputs.errors }}
+          COMMENT_FILE: ${{ runner.temp }}/comment.md
+        run: |
+          bash .github/scripts/upsert-comment.sh "$ISSUE_NUMBER" "$COMMENT_FILE"
+          if [ "$ERRORS" = "0" ]; then
+            gh issue close "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY"
+          fi
+
+  deploy:
+    needs: intake
+    if: needs.intake.outputs.added != '0'
+    uses: ./.github/workflows/hugo.yaml
+    with:
+      ref: ${{ needs.intake.outputs.sha }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+  report:
+    needs: [intake, deploy]
+    if: always() && needs.intake.result == 'success' && needs.intake.outputs.added != '0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # contents: read only to check out upsert-comment.sh
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.intake.outputs.sha }}
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: true
+
+      - name: Comment and close
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
+          ERRORS: ${{ needs.intake.outputs.errors }}
+          COMMENT: ${{ needs.intake.outputs.comment }}
+          COMMENT_LIVE: ${{ needs.intake.outputs.comment_live }}
+        run: |
+          body_file="${RUNNER_TEMP}/comment.md"
+          if [ "$DEPLOY_RESULT" = "success" ]; then
+            printf '%s\n' "$COMMENT_LIVE" > "$body_file"
+            bash .github/scripts/upsert-comment.sh "$ISSUE_NUMBER" "$body_file"
+            if [ "$ERRORS" = "0" ]; then
+              gh issue close "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY"
+            fi
+          else
+            run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            printf '%s\n\n⚠️ Committed, but the deploy failed: %s. It is retried automatically once; GitHub emails you if that fails too.\n' \
+              "$COMMENT" "$run_url" > "$body_file"
+            bash .github/scripts/upsert-comment.sh "$ISSUE_NUMBER" "$body_file"
+          fi

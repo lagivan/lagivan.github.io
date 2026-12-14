@@ -17,7 +17,9 @@ built with [Hugo](https://gohugo.io/) and served by GitHub Pages.
 | `static/` | Copied as is: fonts, favicons, images (incl. `assets/images/logo-white.svg`, the placeholder logo), `CNAME` |
 | `design/` | Source artwork (logo, background). Not published |
 | `docs/` | General architecture and design notes (this file) |
-| `.github/workflows/hugo.yaml` | Build and deploy to GitHub Pages |
+| `.github/workflows/` | `hugo.yaml` (build and deploy to GitHub Pages), `linkedin-intake.yml` (intake bot), `pages-retry.yml` (deploy retry watchdog) |
+| `.github/ISSUE_TEMPLATE/linkedin.yml` | "Add LinkedIn post" issue form |
+| `.github/scripts/` | `linkedin_intake/` (intake bot, Python standard library only) with unit tests in `tests/`; `upsert-comment.sh` (bot status comment) |
 
 Per-feature specs, plans and design discussions live in GitHub issues, not in
 the repository.
@@ -84,14 +86,42 @@ rendered at build time; no data is fetched in the browser.
 ## Build and deployment
 
 - **Local:** `hugo server` (needs Hugo and Dart Sass).
-- **CI** (`.github/workflows/hugo.yaml`, started manually from the `source`
-  branch):
-  - Installs pinned Hugo and Dart Sass releases and checks their SHA-256
-    checksums.
-  - Runs `hugo --gc --minify`, uploads `public/` and deploys it with
-    `actions/deploy-pages`.
-  - Actions are pinned by commit SHA, the default permissions are empty and
-    each job requests only what it needs.
-  - One deploy runs at a time (concurrency group `pages`).
+- **Deploy** (`.github/workflows/hugo.yaml`): runs on every push to `source`
+  (except `docs/`, `design/`, `tests/`, `README.md`, `AGENTS.md`, the issue
+  form and the intake scripts), on demand, and as a reusable workflow called by the intake bot
+  with the commit to build (`ref`).
+  - Installs pinned Hugo extended (needed for WebP) and Dart Sass releases,
+    with download retries, and checks their SHA-256 checksums.
+  - Runs the site tests, then `hugo --gc --minify`, uploads `public/` and
+    deploys it with `actions/deploy-pages`.
+  - One deploy runs at a time (concurrency group `pages`); both jobs have
+    timeouts.
+- **Retry watchdog** (`pages-retry.yml`): when a deploy run, or the deploy
+  job of an intake run, fails on its first attempt, it waits 60 s and re-runs
+  the failed jobs once. If that fails too, GitHub emails the owner.
+- **Intake bot** (`linkedin-intake.yml`): the owner opens an "Add LinkedIn
+  post" issue (label `linkedin`), one link per line with optional
+  `| title | summary | date` overrides and an optional image below a link.
+  - `intake` job: runs `python3 -m linkedin_intake` from `.github/scripts`,
+    which writes bundles to `content/linkedin/` and a status comment. If
+    anything was added, it commits as `github-actions[bot]` and pushes to
+    `source` (rebasing and retrying on rejection); otherwise it posts the
+    comment and closes the issue if nothing needs fixing.
+  - `deploy` job: calls `hugo.yaml` with the new commit (a push made with
+    `GITHUB_TOKEN` does not trigger `push` workflows).
+  - `report` job: once deployed, updates the status comment ("Live on
+    ivanlagunov.com") and closes the issue if nothing needs fixing; if the
+    deploy failed, says so in the comment and leaves the issue open.
+  - Editing the issue re-runs it; items already on the site are skipped.
+- **CI security:**
+  - Actions are pinned by commit SHA, downloaded tools are checksum-verified,
+    the default permissions are empty and each job requests only what it
+    needs (only the intake job can write contents and keep push credentials).
+  - The intake bot processes only open issues by the repository owner with
+    the `linkedin` label; others are ignored without a reaction.
+  - Issue text and values derived from it reach the shell only through
+    `env:`, never inline in `run:`. The bot fetches only LinkedIn pages
+    rebuilt from parsed URLs and images from `media.licdn.com` or GitHub
+    attachments (max 5 MB, JPEG/PNG/WebP by magic bytes).
 - **Hosting:** GitHub Pages from GitHub Actions, with the custom domain set
   in `static/CNAME`.
