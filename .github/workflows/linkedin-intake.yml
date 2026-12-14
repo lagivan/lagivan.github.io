@@ -1,0 +1,109 @@
+# Turn an "Add LinkedIn post" issue into content/linkedin/ bundles, commit
+# them to `source`, deploy the site and report back on the issue.
+#
+# Security: only open issues by the repository owner with the `linkedin`
+# label are processed. Issue text reaches the shell only through `env:`.
+name: LinkedIn intake
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+
+# No permissions by default; each job requests only what it needs
+permissions: {}
+
+concurrency:
+  group: linkedin-intake-${{ github.event.issue.number }}
+
+jobs:
+  intake:
+    if: >-
+      github.event.issue.state == 'open' &&
+      github.event.issue.user.login == github.repository_owner &&
+      contains(github.event.issue.labels.*.name, 'linkedin')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      issues: write
+    outputs:
+      added: ${{ steps.run.outputs.added }}
+      errors: ${{ steps.run.outputs.errors }}
+      sha: ${{ steps.push.outputs.sha }}
+    env:
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: source
+          # Needed to push the new bundles (this job only)
+          persist-credentials: true
+
+      - name: Test
+        run: python3 -m unittest discover -s .github/scripts
+
+      - name: Run intake
+        id: run
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          CONTENT_DIR: content/linkedin
+          COMMENT_FILE: ${{ runner.temp }}/comment.md
+        run: python3 .github/scripts/linkedin_intake.py
+
+      - name: Commit and push
+        id: push
+        if: steps.run.outputs.added != '0'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add content/linkedin
+          git commit -m "Add LinkedIn items from #${ISSUE_NUMBER}"
+          # Another push may land first; new bundles never conflict, so rebase and retry
+          for attempt in 1 2 3; do
+            git push origin HEAD:source && break
+            [ "$attempt" = 3 ] && exit 1
+            sleep 5
+            git pull --rebase origin source
+          done
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ADDED: ${{ steps.run.outputs.added }}
+          ERRORS: ${{ steps.run.outputs.errors }}
+        run: |
+          gh issue comment "$ISSUE_NUMBER" -R "$GITHUB_REPOSITORY" -F "$RUNNER_TEMP/comment.md"
+          if [ "$ADDED" = 0 ] && [ "$ERRORS" = 0 ]; then
+            gh issue close "$ISSUE_NUMBER" -R "$GITHUB_REPOSITORY"
+          fi
+
+  # A push made with GITHUB_TOKEN doesn't trigger the push deploy, so call it
+  deploy:
+    needs: intake
+    if: always() && needs.intake.outputs.sha != ''
+    uses: ./.github/workflows/hugo.yaml
+    with:
+      ref: ${{ needs.intake.outputs.sha }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+  report:
+    needs: [intake, deploy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ERRORS: ${{ needs.intake.outputs.errors }}
+        run: |
+          if [ "$ERRORS" = 0 ]; then
+            gh issue close "$ISSUE_NUMBER" -R "$GITHUB_REPOSITORY" -c "✅ Live on https://ivanlagunov.com/"
+          else
+            gh issue comment "$ISSUE_NUMBER" -R "$GITHUB_REPOSITORY" -b "✅ The added items are live on https://ivanlagunov.com/. Fix the lines under **Needs attention** to add the rest."
+          fi

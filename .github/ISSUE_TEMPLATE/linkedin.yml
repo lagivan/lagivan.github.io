@@ -1,0 +1,18 @@
+name: Add LinkedIn post
+description: Add a LinkedIn post or article to the home page
+title: "LinkedIn: "
+labels: [linkedin]
+body:
+  - type: textarea
+    id: links
+    attributes:
+      label: LinkedIn link(s)
+      description: |
+        One link per line. Title, summary and date after `|` are optional and override what LinkedIn shares.
+        ```
+        https://www.linkedin.com/posts/…
+        https://www.linkedin.com/pulse/… | Title | Short summary | 2025-03-01
+        ```
+        Many links in one issue are fine, e.g. to backfill older posts.
+    validations:
+      required: true

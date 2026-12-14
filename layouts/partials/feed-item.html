@@ -1,0 +1,20 @@
+{{- $url := .Params.external_url }}
+{{- $thumb := "" }}
+{{- with .Resources.GetMatch "cover.*" }}{{ with try (.Fill "368x276 Center webp q75") }}{{ $thumb = .Value }}{{ end }}{{ end }}
+<li class="feed-item">
+  <a class="feed-thumb" href="{{ $url }}" tabindex="-1" aria-hidden="true">
+    {{- with $thumb }}
+    <img src="{{ .RelPermalink }}" width="184" height="138" alt="" loading="lazy">
+    {{- else }}
+    <span class="feed-ph"><img src="/assets/images/logo-white.svg" alt=""></span>
+    {{- end }}
+    <span class="feed-overlay">Read full {{ .Params.kind }} ↗</span>
+  </a>
+  <div class="feed-body">
+    <p class="feed-meta">{{ partial "svg" "linkedin" }}{{ .Params.kind | title }} · <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "Jan 02, 2006" }}</time></p>
+    <h2 class="feed-title"><a href="{{ $url }}">{{ .Title }}</a></h2>
+    {{- with .RawSummary }}
+    <p class="feed-excerpt">{{ . }}</p>
+    {{- end }}
+  </div>
+</li>

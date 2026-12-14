@@ -7,6 +7,11 @@ disableKinds:
 
 params:
   description: Personal web site of Ivan Lagunov
+  mainSections:
+    - linkedin
+
+pagination:
+  pagerSize: 5
 
 markup:
   goldmark:
@@ -42,4 +47,4 @@ security:
     methods:
       - (?i)GET
     urls:
-      - ^https://blog\.ivanlagunov\.com/feeds/
+      - none

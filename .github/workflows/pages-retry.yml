@@ -1,0 +1,27 @@
+# Re-run the failed jobs of a failed run once, after a short wait.
+# Deploys sometimes fail transiently; if the retry fails too, GitHub emails
+# the owner about the failed run.
+name: Retry failed deploy
+
+on:
+  workflow_run:
+    workflows: ["Deploy Hugo site to Pages", "LinkedIn intake"]
+    types: [completed]
+
+# No permissions by default; each job requests only what it needs
+permissions: {}
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          sleep 60
+          gh run rerun "$RUN_ID" --failed -R "$GITHUB_REPOSITORY"

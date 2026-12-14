@@ -2,46 +2,27 @@
 
 <div class="wrapper">
   <div class="content">
-    {{- $blog := "https://blog.ivanlagunov.com/" }}
-    {{- $feedURL := printf "%sfeeds/posts/default?orderby=published&alt=json&max-results=5" $blog }}
-    {{- $entries := slice }}
-    {{- with try (resources.GetRemote $feedURL) }}
-      {{- with .Err }}
-        {{- warnf "Recent posts: failed to fetch blog feed: %s" . }}
-      {{- else with .Value }}
-        {{- with (transform.Unmarshal .).feed.entry }}{{ $entries = . }}{{ end }}
-      {{- end }}
+    {{- $items := where site.RegularPages "Section" "linkedin" }}
+    {{- if $items }}
+    {{- $pager := .Paginate $items.ByDate.Reverse }}
+    <ol class="feed" id="feed">
+      {{- range $pager.Pages }}{{ partial "feed-item.html" . }}{{ end }}
+    </ol>
+    {{- if or $pager.HasNext $pager.HasPrev }}
+    <nav class="feed-pager" aria-label="Pagination">
+      {{- if $pager.HasPrev }}<a rel="prev" href="{{ $pager.Prev.URL }}">Newer posts</a>{{ end }}
+      {{- if $pager.HasNext }}<a rel="next" href="{{ $pager.Next.URL }}">Older posts</a>{{ end }}
+    </nav>
     {{- end }}
-
-    {{- range $entries }}
-      {{- $url := "" }}
-      {{- range .link }}{{ if eq .rel "alternate" }}{{ $url = .href }}{{ end }}{{ end }}
-      {{- if not (hasPrefix $url $blog) }}{{ continue }}{{ end }}
-      {{- $title := index .title "$t" }}
-      {{- $published := index .published "$t" }}
-      {{- $html := "" }}
-      {{- with .content }}{{ $html = index . "$t" }}{{ else with .summary }}{{ $html = index . "$t" }}{{ end }}
-      {{- $excerpt := "" }}
-      {{- with findRE `^(?s).*?[.!?](?:\s|$)` ($html | plainify | htmlUnescape | strings.TrimSpace) 1 }}{{ $excerpt = index . 0 | strings.TrimSpace }}{{ end }}
-    <article class="post">
-      <header class="entry-header">
-        <h2 class="entry-title">
-          <a href="{{ $url }}" rel="bookmark" title="Permalink to {{ $title }}">{{ $title }}</a>
-        </h2>
-        <div class="entry-meta entry-meta--header">
-          <a class="entry-meta--link" href="{{ $url }}" rel="bookmark" title="{{ $published }}">
-            <time class="date updated" datetime="{{ $published }}">{{ (time.AsTime $published).Format "January 02, 2006" }}</time>
-          </a>
-        </div>
-      </header>
-      <div class="entry-content">
-        <p>{{ $excerpt }}</p>
-        <a class="continue-reading" href="{{ $url }}" rel="bookmark" title="Permalink to {{ $title }}">Continue Reading</a>
-      </div>
-    </article>
+    {{- if $pager.HasNext }}
+    {{- with resources.Get "js/load-more.js" | minify | fingerprint }}
+    <script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" defer></script>
+    {{- end }}
+    {{- end }}
     {{- else }}
-    <p>Read my latest posts on the <a href="{{ $blog }}">blog</a>.</p>
+    <p><a href="https://www.linkedin.com/in/lagivan">Follow my posts on LinkedIn</a></p>
     {{- end }}
+    <p class="feed-archive">Older writing lives in the <a href="https://blog.ivanlagunov.com/">blog archive</a>.</p>
   </div>
 </div>
 
