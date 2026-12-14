@@ -5,3 +5,6 @@
 .idea/
 .claude/settings.local.json
 .claude/.cc-writes/
+
+__pycache__/
+*.pyc
