@@ -43,22 +43,36 @@ jobs:
       comment: ${{ steps.comments.outputs.comment }}
       comment_live: ${{ steps.comments.outputs.comment_live }}
     steps:
-      - name: Check the issue is still open
+      - name: Check the issue still needs intake
         id: state
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
+          EVENT_ACTION: ${{ github.event.action }}
         run: |
           state="$(gh issue view "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --json state -q .state)"
           echo "Issue #${ISSUE_NUMBER} is ${state}"
+          proceed=false
           if [ "$state" = "OPEN" ]; then
-            echo "open=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "open=false" >> "$GITHUB_OUTPUT"
+            proceed=true
+            # An issue created from the form fires `opened` and `labeled`; the
+            # queued `labeled` run starts after the `opened` run has left its
+            # status comment, so skip it. A blank issue labelled later has none.
+            if [ "$EVENT_ACTION" = "labeled" ]; then
+              status_comments="$(
+                gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/comments?per_page=100" \
+                  --jq '.[] | select(.user.login == "github-actions[bot]" and (.body // "" | contains("<!-- linkedin-intake -->"))) | .id'
+              )"
+              if [ -n "$status_comments" ]; then
+                echo "Issue #${ISSUE_NUMBER} already has an intake status comment; skipping duplicate labeled run"
+                proceed=false
+              fi
+            fi
           fi
+          echo "proceed=${proceed}" >> "$GITHUB_OUTPUT"
 
       - name: Checkout
-        if: steps.state.outputs.open == 'true'
+        if: steps.state.outputs.proceed == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: source
@@ -66,12 +80,12 @@ jobs:
           persist-credentials: true
 
       - name: Run intake unit tests
-        if: steps.state.outputs.open == 'true'
+        if: steps.state.outputs.proceed == 'true'
         run: python3 -m unittest discover -s .github/scripts/tests -t .github/scripts
 
       - name: Run intake
         id: run
-        if: steps.state.outputs.open == 'true'
+        if: steps.state.outputs.proceed == 'true'
         working-directory: .github/scripts
         env:
           ISSUE_BODY: ${{ github.event.issue.body }}
@@ -83,7 +97,7 @@ jobs:
 
       - name: Export comments
         id: comments
-        if: steps.state.outputs.open == 'true'
+        if: steps.state.outputs.proceed == 'true'
         env:
           COMMENT_FILE: ${{ runner.temp }}/comment.md
           COMMENT_LIVE_FILE: ${{ runner.temp }}/comment-live.md
@@ -101,7 +115,7 @@ jobs:
 
       - name: Commit and push
         id: commit
-        if: steps.state.outputs.open == 'true' && steps.run.outputs.added != '0'
+        if: steps.state.outputs.proceed == 'true' && steps.run.outputs.added != '0'
         env:
           COMMIT_MESSAGE: ${{ steps.run.outputs.commit_message }}
         run: |
@@ -124,7 +138,7 @@ jobs:
           exit 1
 
       - name: Report (nothing new to deploy)
-        if: steps.state.outputs.open == 'true' && steps.run.outputs.added == '0'
+        if: steps.state.outputs.proceed == 'true' && steps.run.outputs.added == '0'
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
