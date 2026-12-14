@@ -13,5 +13,5 @@ This is Ivan Lagunov's personal Hugo site. Read `docs/architecture.md` before ma
 
 ## Workflow
 
-- `source` is the default branch. Work on a feature branch and reference the GitHub issue in commit messages.
+- `main` is the default branch. Work on a feature branch and reference the GitHub issue in commit messages.
 - Before committing, check that `hugo --gc --minify` builds without errors or warnings, and run any tests that exist.

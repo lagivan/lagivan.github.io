@@ -1,5 +1,5 @@
 # Turn an "Add LinkedIn post" issue into content/linkedin/ bundles, commit
-# them to `source`, deploy the site and report back on the issue.
+# them to `main`, deploy the site and report back on the issue.
 #
 # Security: only open issues by the repository owner with the `linkedin`
 # label are processed. Issue text reaches the shell only through `env:`.
@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: source
+          ref: main
           # Needed to push the new bundles (this job only)
           persist-credentials: true
 
@@ -60,10 +60,10 @@ jobs:
           git commit -m "Add LinkedIn items from #${ISSUE_NUMBER}"
           # Another push may land first; new bundles never conflict, so rebase and retry
           for attempt in 1 2 3; do
-            git push origin HEAD:source && break
+            git push origin HEAD:main && break
             [ "$attempt" = 3 ] && exit 1
             sleep 5
-            git pull --rebase origin source
+            git pull --rebase origin main
           done
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 

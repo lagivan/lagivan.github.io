@@ -87,7 +87,7 @@ rendered at build time; no data is fetched in the browser.
 ## Build and deployment
 
 - **Local:** `hugo server` (needs Hugo and Dart Sass).
-- **Deploy** (`.github/workflows/hugo.yaml`): runs on every push to `source`,
+- **Deploy** (`.github/workflows/hugo.yaml`): runs on every push to `main`,
   on demand, and as a reusable workflow called by the intake bot with the
   commit to build (`ref`).
   - Installs pinned Hugo extended (needed for WebP) and Dart Sass releases,
@@ -112,7 +112,7 @@ rendered at build time; no data is fetched in the browser.
     new item and a comment listing what was added, what was already on the
     site and what needs attention (a bad link, a hidden preview without a
     title override, an article without a date). It commits and pushes new
-    bundles to `source` as `github-actions[bot]` (rebasing on a race) and
+    bundles to `main` as `github-actions[bot]` (rebasing on a race) and
     posts the comment; with nothing added and nothing to fix it closes the
     issue. Fetches are 1 s apart so a large backfill isn't throttled, and a
     failed fetch is retried once.

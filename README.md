@@ -24,6 +24,6 @@ To run the website locally for development:
 
 ## Deployment
 
-The website is deployed to GitHub Pages by a [GitHub Actions workflow](.github/workflows/hugo.yaml) on every push to the `source` branch. It can also be started manually from the Actions tab.
+The website is deployed to GitHub Pages by a [GitHub Actions workflow](.github/workflows/hugo.yaml) on every push to the `main` branch. It can also be started manually from the Actions tab.
 
 To add a LinkedIn post or article to the home page, open an issue with the **Add LinkedIn post** form and paste the link(s). A bot commits the item, deploys the site and closes the issue, or comments on what needs fixing. See [docs/architecture.md](docs/architecture.md) for details.

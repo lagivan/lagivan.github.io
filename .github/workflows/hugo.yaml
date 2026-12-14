@@ -3,7 +3,7 @@ name: Deploy Hugo site to Pages
 
 on:
   push:
-    branches: [source]
+    branches: [main]
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
   # Called by the LinkedIn intake workflow after it commits new items
