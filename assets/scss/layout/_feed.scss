@@ -74,8 +74,10 @@
   opacity: 0;
   transition: opacity 0.25s;
 
+  // :focus-visible, not :focus-within: load-more.js focuses the first new
+  // item, and that shouldn't light it up after a mouse click.
   .feed-thumb:hover &,
-  .feed-item:focus-within & {
+  .feed-item:has(:focus-visible) & {
     opacity: 1;
   }
 
@@ -124,6 +126,10 @@
 
     &:hover {
       color: variables.$blue-dark;
+    }
+
+    &:focus:not(:focus-visible) {
+      color: variables.$color-headings--color;
     }
   }
 
