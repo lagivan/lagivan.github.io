@@ -1,7 +1,7 @@
 """Parse LinkedIn intake issue bodies and normalize LinkedIn URLs."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
@@ -10,14 +10,15 @@ REASON_BAD_DATE = "date must be YYYY-MM-DD"
 
 _HOSTS = {"linkedin.com", "www.linkedin.com"}
 _POST_RE = re.compile(
-    r"/posts/(?P<slug>[A-Za-z0-9_%.-]+?)-activity-(?P<id>\d{19})-(?P<suffix>[A-Za-z0-9]+)/?"
+    r"/posts/(?P<slug>[A-Za-z0-9_%.-]+?)(?P<sep>[-_])activity-(?P<id>[0-9]{19})"
+    r"-(?P<suffix>[A-Za-z0-9_-]+)/?"
 )
-_FEED_RE = re.compile(r"/feed/update/urn:li:(?P<type>activity|share|ugcPost):(?P<id>\d{19})/?")
-_PULSE_RE = re.compile(r"/pulse/(?P<slug>[A-Za-z0-9-]{3,200})/?")
+_FEED_RE = re.compile(r"/feed/update/urn:li:(?P<type>activity|share|ugcPost):(?P<id>[0-9]{19})/?")
+_PULSE_RE = re.compile(r"/pulse/(?P<slug>[A-Za-z0-9%-]{3,200})/?")
 _MD_IMAGE_RE = re.compile(r"!\[[^\]]*\]\((?P<url>[^)\s]+)[^)]*\)")
-_IMG_TAG_RE = re.compile(r"<img\b[^>]*?\bsrc=[\"'](?P<url>[^\"']+)[\"'][^>]*>", re.IGNORECASE)
+_IMG_TAG_RE = re.compile(r"<img\b[^>]*?\ssrc=[\"'](?P<url>[^\"']+)[\"'][^>]*>", re.IGNORECASE)
 _BULLET_RE = re.compile(r"^[-*]\s+")
-_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+_DATE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 _EARLIEST = datetime(2003, 1, 1, tzinfo=timezone.utc)
 
@@ -48,8 +49,8 @@ def normalize_url(raw: str) -> tuple[str, str, str]:
     path = parts.path
     base = "https://www.linkedin.com"
     if m := _POST_RE.fullmatch(path):
-        slug, post_id, suffix = m["slug"], m["id"], m["suffix"]
-        return f"{base}/posts/{slug}-activity-{post_id}-{suffix}/", "post", post_id
+        slug, sep, post_id, suffix = m["slug"], m["sep"], m["id"], m["suffix"]
+        return f"{base}/posts/{slug}{sep}activity-{post_id}-{suffix}/", "post", post_id
     if m := _FEED_RE.fullmatch(path):
         return f"{base}/feed/update/urn:li:{m['type']}:{m['id']}/", "post", m["id"]
     if m := _PULSE_RE.fullmatch(path):
@@ -94,7 +95,7 @@ def parse_issue_body(body: str) -> tuple[list[Item], list[LineError]]:
         if not line or line.startswith("#") or line == "_No response_":
             continue
 
-        image = _image_url(line)
+        image = _image_url(_BULLET_RE.sub("", line))
         if image is not None:
             if last_index is not None:
                 items[last_index] = _with_image(items[last_index], image)
@@ -146,4 +147,4 @@ def parse_issue_body(body: str) -> tuple[list[Item], list[LineError]]:
 
 
 def _with_image(item: Item, image_url: str) -> Item:
-    return Item(**{**item.__dict__, "image_url": image_url})
+    return replace(item, image_url=image_url)

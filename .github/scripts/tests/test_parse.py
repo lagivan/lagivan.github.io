@@ -43,6 +43,33 @@ class NormalizeUrlTest(unittest.TestCase):
             (f"https://www.linkedin.com/pulse/{slug}/", "article", slug),
         )
 
+    def test_normalize_posts_url_without_text_slug(self):
+        url = "https://www.linkedin.com/posts/lagivan_activity-7271835972403212345-AbCd"
+        self.assertEqual(
+            normalize_url(url),
+            (f"{url}/", "post", "7271835972403212345"),
+        )
+
+    def test_normalize_posts_url_suffix_with_underscore_and_dash(self):
+        url = "https://www.linkedin.com/posts/lagivan_x-activity-7271835972403212345-a_B-c"
+        self.assertEqual(normalize_url(url), (f"{url}/", "post", "7271835972403212345"))
+
+    def test_rejects_non_ascii_digits_in_id(self):
+        arabic_indic = "\u0667" * 19
+        for url in (
+            f"https://www.linkedin.com/posts/lagivan_x-activity-{arabic_indic}-AbCd",
+            f"https://www.linkedin.com/feed/update/urn:li:activity:{arabic_indic}",
+        ):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                normalize_url(url)
+
+    def test_normalize_percent_encoded_pulse_url(self):
+        slug = "%D0%BF%D1%80%D0%B8%D0%B2%D0%B5%D1%82-ivan-lagunov-x1y2z"
+        self.assertEqual(
+            normalize_url(f"https://www.linkedin.com/pulse/{slug}"),
+            (f"https://www.linkedin.com/pulse/{slug}/", "article", slug),
+        )
+
     def test_rejects_other_urls(self):
         for url in (
             "http://www.linkedin.com/posts/lagivan_x-activity-7270000000000000000-AbCd",
@@ -91,6 +118,23 @@ class ParseIssueBodyTest(unittest.TestCase):
         items, errors = parse_issue_body(body)
         self.assertEqual(errors, [])
         self.assertEqual(items[0].image_url, "https://github.com/user-attachments/assets/abc")
+
+    def test_parse_bulleted_image_attaches(self):
+        items, errors = parse_issue_body(f"- {POST}\n- ![x](https://github.com/user-attachments/assets/abc)")
+        self.assertEqual(errors, [])
+        self.assertEqual(items[0].image_url, "https://github.com/user-attachments/assets/abc")
+
+    def test_img_tag_uses_src_not_data_src(self):
+        body = (
+            f"{POST}\n"
+            '<img data-src="https://media.licdn.com/other" src="https://github.com/user-attachments/assets/abc">\n'
+        )
+        items, errors = parse_issue_body(body)
+        self.assertEqual(errors, [])
+        self.assertEqual(items[0].image_url, "https://github.com/user-attachments/assets/abc")
+
+        items, _ = parse_issue_body(f'{POST}\n<img data-src="https://github.com/user-attachments/assets/abc">')
+        self.assertIsNone(items[0].image_url)
 
     def test_image_without_preceding_link_is_ignored(self):
         items, errors = parse_issue_body("![x](https://github.com/user-attachments/assets/abc)")
