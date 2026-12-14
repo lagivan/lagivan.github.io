@@ -1,0 +1,146 @@
+"""Turn LinkedIn links from an issue body into Hugo bundles under content/linkedin."""
+
+import os
+import sys
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .entries import Entry, existing_ids, write_bundle
+from .images import download_image
+from .metadata import Metadata, fetch_metadata
+from .net import Fetcher
+from .parse import Item, LineError, parse_issue_body, post_datetime
+
+MARKER = "<!-- linkedin-intake -->"
+LIVE_HEADING = "**Live on [ivanlagunov.com](https://ivanlagunov.com/)**"
+
+
+@dataclass
+class Result:
+    added: list[Entry] = field(default_factory=list)
+    existing: list[Item] = field(default_factory=list)
+    errors: list[LineError] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+
+def _needs_fetch(item: Item) -> bool:
+    complete = item.title and item.summary and item.image_url
+    if item.kind == "article" and item.date is None:
+        return True
+    return not complete
+
+
+def run(body: str, issue_number: int, content_dir: Path, fetch: Fetcher | None = None) -> Result:
+    items, errors = parse_issue_body(body)
+    result = Result(errors=list(errors))
+    known = existing_ids(content_dir) if content_dir.is_dir() else set()
+
+    for item in items:
+        if item.linkedin_id in known:
+            result.existing.append(item)
+            continue
+
+        meta = fetch_metadata(item, fetch) if _needs_fetch(item) else None
+        meta = meta or Metadata(None, None, None, None)
+
+        title = item.title or meta.title
+        if not title:
+            result.errors.append(
+                LineError(item.line, f"LinkedIn didn't share a preview — add a title: `{item.url} | Your title`")
+            )
+            continue
+        summary = item.summary or meta.summary
+
+        if item.kind == "post":
+            moment = post_datetime(item.linkedin_id)
+        else:
+            day = item.date or meta.published
+            if day is None:
+                result.errors.append(
+                    LineError(item.line, f"article date unknown — add it: `{item.url} | | | YYYY-MM-DD`")
+                )
+                continue
+            moment = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+
+        image = None
+        image_url = item.image_url or meta.image_url
+        if image_url:
+            downloaded = download_image(image_url, fetch)
+            if isinstance(downloaded, str):
+                result.notes.append(f"{title}: thumbnail skipped ({downloaded}), placeholder used")
+            else:
+                image = downloaded
+
+        entry = Entry(
+            title=title,
+            date=moment,
+            external_url=item.url,
+            kind=item.kind,
+            summary=summary,
+            linkedin_id=item.linkedin_id,
+            source_issue=issue_number,
+        )
+        write_bundle(content_dir, entry, image)
+        known.add(item.linkedin_id)
+        result.added.append(entry)
+    return result
+
+
+def _safe(text: str) -> str:
+    """Stop GitHub from notifying anyone mentioned in untrusted text."""
+    return text.replace("@", "@​")
+
+
+def render_comment(result: Result, *, live: bool) -> str:
+    out = [MARKER]
+    if result.added:
+        out += ["", LIVE_HEADING if live else "**Added**", ""]
+        for e in result.added:
+            out.append(f"- {_safe(e.title)} — {e.kind.capitalize()}, {e.date:%b %d, %Y}")
+    if result.existing:
+        out += ["", "**Already on the site**", ""]
+        out += [f"- {_safe(i.url)}" for i in result.existing]
+    if result.errors:
+        out += ["", "**Needs attention** — edit this issue to fix; it re-runs automatically.", ""]
+        out += [f"- `{_safe(err.line)}` → {_safe(err.reason)}" for err in result.errors]
+    if result.notes:
+        out += ["", "**Notes**", ""]
+        out += [f"- {_safe(n)}" for n in result.notes]
+    return "\n".join(out) + "\n"
+
+
+def commit_message(result: Result, issue_number: int) -> str:
+    if len(result.added) == 1:
+        e = result.added[0]
+        message = f"Add LinkedIn {e.kind}: {e.title} (#{issue_number})"
+    else:
+        message = f"Add {len(result.added)} LinkedIn items (#{issue_number})"
+    return " ".join(message.split())
+
+
+def _write_env_file(var: str, text: str) -> None:
+    path = os.environ.get(var)
+    if path:
+        Path(path).write_text(text, encoding="utf-8")
+
+
+def main() -> int:
+    issue_number = int(os.environ["ISSUE_NUMBER"])
+    content_dir = Path(os.environ.get("CONTENT_DIR", "content/linkedin"))
+    result = run(os.environ.get("ISSUE_BODY", ""), issue_number, content_dir)
+
+    _write_env_file("COMMENT_FILE", render_comment(result, live=False))
+    _write_env_file("COMMENT_LIVE_FILE", render_comment(result, live=True))
+
+    output = os.environ.get("GITHUB_OUTPUT")
+    if output:
+        with open(output, "a", encoding="utf-8") as fh:
+            fh.write(f"added={len(result.added)}\n")
+            fh.write(f"errors={len(result.errors)}\n")
+            fh.write(f"commit_message={commit_message(result, issue_number)}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
