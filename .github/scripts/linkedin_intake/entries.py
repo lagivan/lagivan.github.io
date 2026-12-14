@@ -46,7 +46,7 @@ def _q(value: str) -> str:
 
 def write_bundle(content_dir: Path, entry: Entry, image: tuple[bytes, str] | None) -> Path:
     bundle = content_dir / bundle_name(entry)
-    bundle.mkdir(parents=True, exist_ok=True)
+    bundle.mkdir(parents=True, exist_ok=False)
     lines = [
         "---",
         f"title: {_q(entry.title)}",
@@ -61,8 +61,8 @@ def write_bundle(content_dir: Path, entry: Entry, image: tuple[bytes, str] | Non
         f"source_issue: {int(entry.source_issue)}",
         "---",
     ]
+    (bundle / "index.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     if image is not None:
         data, ext = image
         (bundle / f"cover.{ext}").write_bytes(data)
-    (bundle / "index.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return bundle

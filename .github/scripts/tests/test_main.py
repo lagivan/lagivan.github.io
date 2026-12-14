@@ -1,3 +1,4 @@
+import http.client
 import os
 import tempfile
 import unittest
@@ -7,6 +8,7 @@ from unittest import mock
 from linkedin_intake import __main__ as intake
 from linkedin_intake.entries import Entry, existing_ids
 from linkedin_intake.net import FetchError
+from linkedin_intake.parse import LineError
 
 FIXTURES = Path(__file__).parent / "fixtures"
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 8
@@ -76,6 +78,65 @@ class RunTest(unittest.TestCase):
         self.assertEqual(
             result.notes, ["My title: thumbnail skipped (image host not allowed), placeholder used"]
         )
+
+    def test_out_of_range_post_id_is_a_line_error(self):
+        bad = "https://www.linkedin.com/posts/lagivan_x-activity-9271835972403212345-AbCd | T"
+        result = intake.run(f"{bad}\n{POST_URL} | My title", 5, self.dir, blocked)
+        self.assertEqual([e.title for e in result.added], ["My title"])
+        self.assertEqual(len(result.errors), 1)
+        self.assertEqual(result.errors[0].line, bad)
+        self.assertEqual(result.errors[0].reason, "couldn't process this link (ValueError)")
+
+    def test_incomplete_read_does_not_crash_run(self):
+        class Response:
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def geturl(self):
+                return self.url
+
+            def read(self, amount):
+                raise http.client.IncompleteRead(b"partial")
+
+        class Opener:
+            def open(self, request, timeout):
+                response = Response()
+                response.url = request.full_url
+                return response
+
+        body = f"{POST_URL} | My title\n![i]({IMG_PREFIX}a.png)"
+        with mock.patch("urllib.request.build_opener", return_value=Opener()):
+            result = intake.run(body, 5, self.dir)
+        self.assertEqual(result.errors, [])
+        self.assertEqual([e.title for e in result.added], ["My title"])
+        self.assertEqual(
+            result.notes, ["My title: thumbnail skipped (image download failed), placeholder used"]
+        )
+
+    def test_colliding_bundle_dir_is_a_line_error(self):
+        bundle = self.dir / f"2024-12-09-{POST_ID}"
+        bundle.mkdir(parents=True)
+        result = intake.run(f"{POST_URL} | My title", 5, self.dir, blocked)
+        self.assertEqual(result.added, [])
+        self.assertEqual(
+            result.errors,
+            [LineError(f"{POST_URL} | My title", "couldn't process this link (FileExistsError)")],
+        )
+        self.assertEqual(list(bundle.iterdir()), [])
+
+    def test_no_links_is_an_error(self):
+        result = intake.run("### LinkedIn link(s)\n\n_No response_\n", 5, self.dir, blocked)
+        self.assertEqual(result.added, [])
+        self.assertEqual(result.errors, [LineError("", "No LinkedIn link found — add one link per line")])
+        text = intake.render_comment(result, live=False)
+        self.assertIn("**Needs attention**", text)
+        self.assertIn("\n- No LinkedIn link found — add one link per line\n", text)
+        self.assertNotIn("``", text)
 
     def test_run_skips_existing_and_duplicates(self):
         intake.run(f"{POST_URL} | A", 1, self.dir, blocked)

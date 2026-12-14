@@ -14,6 +14,7 @@ from .parse import Item, LineError, parse_issue_body, post_datetime
 
 MARKER = "<!-- linkedin-intake -->"
 LIVE_HEADING = "**Live on [ivanlagunov.com](https://ivanlagunov.com/)**"
+NO_LINKS = "No LinkedIn link found — add one link per line"
 
 
 @dataclass
@@ -34,62 +35,74 @@ def _needs_fetch(item: Item) -> bool:
 def run(body: str, issue_number: int, content_dir: Path, fetch: Fetcher | None = None) -> Result:
     items, errors = parse_issue_body(body)
     result = Result(errors=list(errors))
+    if not items and not errors:
+        result.errors.append(LineError("", NO_LINKS))
     known = existing_ids(content_dir) if content_dir.is_dir() else set()
 
     for item in items:
         if item.linkedin_id in known:
             result.existing.append(item)
             continue
-
-        meta = fetch_metadata(item, fetch) if _needs_fetch(item) else None
-        meta = meta or Metadata(None, None, None, None)
-
-        title = item.title or meta.title
-        if not title:
-            result.errors.append(
-                LineError(item.line, f"LinkedIn didn't share a preview — add a title: `{item.url} | Your title`")
-            )
+        try:
+            outcome, note = _process(item, issue_number, content_dir, fetch)
+        except (ValueError, OSError) as exc:
+            # One bad link (odd id, network or disk trouble) must not stop the others
+            outcome, note = LineError(item.line, f"couldn't process this link ({type(exc).__name__})"), None
+        if isinstance(outcome, LineError):
+            result.errors.append(outcome)
             continue
-        summary = item.summary or meta.summary
-
-        if item.kind == "post":
-            moment = post_datetime(item.linkedin_id)
-        else:
-            day = item.date or meta.published
-            if day is None:
-                result.errors.append(
-                    LineError(item.line, f"article date unknown — add it: `{item.url} | | | YYYY-MM-DD`")
-                )
-                continue
-            moment = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
-
-        image = None
-        image_url = item.image_url or meta.image_url
-        if image_url:
-            downloaded = download_image(image_url, fetch)
-            if isinstance(downloaded, str):
-                result.notes.append(f"{title}: thumbnail skipped ({downloaded}), placeholder used")
-            else:
-                image = downloaded
-
-        entry = Entry(
-            title=title,
-            date=moment,
-            external_url=item.url,
-            kind=item.kind,
-            summary=summary,
-            linkedin_id=item.linkedin_id,
-            source_issue=issue_number,
-        )
-        write_bundle(content_dir, entry, image)
+        if note:
+            result.notes.append(note)
         known.add(item.linkedin_id)
-        result.added.append(entry)
+        result.added.append(outcome)
     return result
+
+
+def _process(
+    item: Item, issue_number: int, content_dir: Path, fetch: Fetcher | None
+) -> tuple[Entry | LineError, str | None]:
+    """Write one item's bundle. Return (entry, optional note) or (error, None)."""
+    meta = fetch_metadata(item, fetch) if _needs_fetch(item) else None
+    meta = meta or Metadata(None, None, None, None)
+
+    title = item.title or meta.title
+    if not title:
+        return LineError(item.line, f"LinkedIn didn't share a preview — add a title: `{item.url} | Your title`"), None
+    summary = item.summary or meta.summary
+
+    if item.kind == "post":
+        moment = post_datetime(item.linkedin_id)
+    else:
+        day = item.date or meta.published
+        if day is None:
+            return LineError(item.line, f"article date unknown — add it: `{item.url} | | | YYYY-MM-DD`"), None
+        moment = datetime(day.year, day.month, day.day, tzinfo=timezone.utc)
+
+    image = note = None
+    image_url = item.image_url or meta.image_url
+    if image_url:
+        downloaded = download_image(image_url, fetch)
+        if isinstance(downloaded, str):
+            note = f"{title}: thumbnail skipped ({downloaded}), placeholder used"
+        else:
+            image = downloaded
+
+    entry = Entry(
+        title=title,
+        date=moment,
+        external_url=item.url,
+        kind=item.kind,
+        summary=summary,
+        linkedin_id=item.linkedin_id,
+        source_issue=issue_number,
+    )
+    write_bundle(content_dir, entry, image)
+    return entry, note
 
 
 def _safe(text: str) -> str:
     """Stop GitHub from notifying anyone mentioned in untrusted text."""
-    return text.replace("@", "@​")
+    return text.replace("@", "@\u200b")
 
 
 def render_comment(result: Result, *, live: bool) -> str:
@@ -103,7 +116,10 @@ def render_comment(result: Result, *, live: bool) -> str:
         out += [f"- {_safe(i.url)}" for i in result.existing]
     if result.errors:
         out += ["", "**Needs attention** — edit this issue to fix; it re-runs automatically.", ""]
-        out += [f"- `{_safe(err.line)}` → {_safe(err.reason)}" for err in result.errors]
+        out += [
+            f"- `{_safe(err.line)}` → {_safe(err.reason)}" if err.line else f"- {_safe(err.reason)}"
+            for err in result.errors
+        ]
     if result.notes:
         out += ["", "**Notes**", ""]
         out += [f"- {_safe(n)}" for n in result.notes]

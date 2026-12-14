@@ -1,5 +1,6 @@
 """Guarded HTTP GET: https only, host allowlist re-checked on every redirect."""
 
+import http.client
 import urllib.error
 import urllib.request
 from collections.abc import Callable
@@ -59,7 +60,7 @@ def http_get(
         raise
     except urllib.error.HTTPError as e:
         raise FetchError(f"HTTP {e.code}") from e
-    except (urllib.error.URLError, OSError, ValueError) as e:
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError) as e:
         raise FetchError(str(e)) from e
     if len(body) > max_bytes:
         raise TooLarge("response too large")

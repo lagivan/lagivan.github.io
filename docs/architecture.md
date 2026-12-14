@@ -106,7 +106,9 @@ rendered at build time; no data is fetched in the browser.
     which writes bundles to `content/linkedin/` and a status comment. If
     anything was added, it commits as `github-actions[bot]` and pushes to
     `source` (rebasing and retrying on rejection); otherwise it posts the
-    comment and closes the issue if nothing needs fixing.
+    comment and closes the issue if nothing needs fixing. A link that can't
+    be processed, or an issue with no link at all, is listed under "Needs
+    attention" and keeps the issue open; the other links still go through.
   - `deploy` job: calls `hugo.yaml` with the new commit (a push made with
     `GITHUB_TOKEN` does not trigger `push` workflows).
   - `report` job: once deployed, updates the status comment ("Live on

@@ -53,3 +53,11 @@ class EntriesTest(unittest.TestCase):
             write_bundle(Path(d), make(), None)
             write_bundle(Path(d), make(linkedin_id="my-article"), None)
             self.assertEqual(existing_ids(Path(d)), {"7271835972403212345", "my-article"})
+
+    def test_write_bundle_refuses_existing_dir(self):
+        with tempfile.TemporaryDirectory() as d:
+            bundle = write_bundle(Path(d), make(title="first"), None)
+            with self.assertRaises(FileExistsError):
+                write_bundle(Path(d), make(title="second"), (b"png", "png"))
+            self.assertIn('"first"', (bundle / "index.md").read_text())
+            self.assertEqual([p.name for p in bundle.iterdir()], ["index.md"])
