@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 
 MAX_BYTES = 5_000_000
 POST_PATH = re.compile(
-    r"/posts/[\w%.-]+?[-_]activity-(?P<id>[0-9]{19})-[\w-]+/?"
+    r"/posts/[\w%.-]+?[-_](?:activity|share|ugcPost)-(?P<id>[0-9]{19})-[\w-]+/?"
     r"|/feed/update/urn:li:(?:activity|share|ugcPost):(?P<urn>[0-9]{19})/?",
     re.ASCII,
 )
@@ -41,14 +41,17 @@ class _SameHostRedirects(urllib.request.HTTPRedirectHandler):
 
 def http_get(url):
     """GET an https URL, following redirects only within its host."""
-    time.sleep(1)  # a backfill fetches many pages in a row; don't get throttled
     opener = urllib.request.build_opener(_SameHostRedirects(urlsplit(url).hostname))
     request = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (site-intake-bot)"})
-    try:
-        with opener.open(request, timeout=15) as resp:
-            body = resp.read(MAX_BYTES + 1)
-    except (OSError, http.client.HTTPException, ValueError) as e:
-        raise FetchError(str(e)) from e
+    for attempt in (1, 2):  # retry once: responses are sometimes cut short
+        time.sleep(attempt)  # a backfill fetches many pages in a row; don't get throttled
+        try:
+            with opener.open(request, timeout=15) as resp:
+                body = resp.read(MAX_BYTES + 1)
+            break
+        except (OSError, http.client.HTTPException, ValueError) as e:
+            if attempt == 2:
+                raise FetchError(str(e)) from e
     if len(body) > MAX_BYTES:
         raise FetchError("response too large")
     return body
@@ -67,15 +70,27 @@ def parse_link(text):
     return None
 
 
-class _MetaTags(HTMLParser):
+class _Page(HTMLParser):
+    """Meta tags, plus the text of an article's body blocks."""
+
     def __init__(self):
         super().__init__()
-        self.tags = {}
+        self.tags, self.body, self.in_body = {}, [], False
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if tag == "meta" and a.get("content") is not None:
             self.tags.setdefault(a.get("property") or a.get("name"), a["content"])
+        self.in_body = self.in_body or a.get("data-test-id") == "publishing-text-block"
+        if self.in_body and tag in ("p", "li", "h2", "h3"):
+            self.body.append(" ")
+
+    def handle_endtag(self, tag):
+        self.in_body = self.in_body and tag != "div"
+
+    def handle_data(self, data):
+        if self.in_body:
+            self.body.append(data)
 
 
 def _squash(text):
@@ -89,12 +104,12 @@ def _cut(text, limit):
 
 
 def preview(kind, html):
-    """Title, summary, image and (articles) publish date from LinkedIn's Open Graph tags."""
-    parser = _MetaTags()
+    """Title, summary, image, canonical link and (articles) publish date from a LinkedIn page."""
+    parser = _Page()
     parser.feed(html)
     og = parser.tags
     title = re.sub(r"(\s*\|\s*(LinkedIn|\d+ comments?))+$", "", _squash(og.get("og:title", "")))
-    meta = {"image": og.get("og:image")}
+    meta = {"image": og.get("og:image"), "link": parse_link(og.get("og:url", ""))}
     if kind == "post":
         # Posts have no title: use the first line or sentence of the text
         title = re.sub(r"^.+? on LinkedIn:\s*", "", title, count=1)
@@ -103,12 +118,14 @@ def preview(kind, html):
         first, _, rest = re.sub(r"\n|(?<=[.!?])\s", "\0", text, count=1).partition("\0")
         meta["title"] = _cut(_squash(first), 90)
         meta["summary"] = _cut(_squash(rest), 200)
+        meta["text"] = _cut(_squash(text), 200)  # the summary when you give the title
     else:
         meta["title"] = title
-        meta["summary"] = _cut(_squash(og.get("og:description", "")), 200)
+        body = re.sub(r"\s+(?=[,.;:!?])", "", _squash("".join(parser.body)))
+        meta["summary"] = _cut(body or _squash(og.get("og:description", "")), 200)
         try:
-            meta["date"] = datetime.fromisoformat(og["article:published_time"])
-        except (KeyError, ValueError):
+            meta["date"] = datetime.fromisoformat(re.search(r'"datePublished":\s*"([^"]+)"', html)[1])
+        except (TypeError, ValueError):
             pass
     return meta
 
@@ -156,7 +173,12 @@ def run(body, content_dir, fetch=http_get):
             meta = preview(kind, fetch(url).decode("utf-8", "replace"))
         except FetchError:
             meta = {}
-        title = title or meta.get("title")
+        if meta.get("link") and meta["link"][1] == kind:
+            url, _, lid = meta["link"]  # LinkedIn's own link: one id per post, whichever link you pasted
+            if lid in known:
+                existing.append(url)
+                continue
+        given, title = title, title or meta.get("title")
         if not title:
             errors.append(f"`{line}` → LinkedIn didn't share a preview; add a title: `{url} | Your title`")
             continue
@@ -168,8 +190,8 @@ def run(body, content_dir, fetch=http_get):
             continue
 
         front = {"title": title, "date": date.isoformat(timespec="seconds"), "external_url": url, "kind": kind}
-        if summary or meta.get("summary"):
-            front["summary"] = summary or meta["summary"]
+        if summary := summary or (given and meta.get("text")) or meta.get("summary"):
+            front["summary"] = summary
         bundle = content_dir / f"{date:%Y-%m-%d}-{lid}"
         bundle.mkdir(parents=True)
         (bundle / "index.md").write_text(json.dumps(front, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

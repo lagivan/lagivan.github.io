@@ -103,13 +103,19 @@ rendered at build time; no data is fetched in the browser.
   post" issue (label `linkedin`), one link per line with optional
   `| title | summary | date` overrides; many links per issue are fine.
   - `intake` job: runs `.github/scripts/linkedin_intake.py`, which reads each
-    link's Open Graph preview (title, summary, image), writes a bundle per
+    link's public page: the Open Graph preview (title, post text, image,
+    canonical link), plus an article's body start and JSON-LD publish date.
+    A post's date comes from its id. Items are keyed by LinkedIn's canonical
+    link, so `-share-` and `-activity-` links to one post don't duplicate.
+    With a title given, a post's summary is its text from the start;
+    otherwise the first sentence is the title. It writes a bundle per
     new item and a comment listing what was added, what was already on the
     site and what needs attention (a bad link, a hidden preview without a
     title override, an article without a date). It commits and pushes new
     bundles to `source` as `github-actions[bot]` (rebasing on a race) and
     posts the comment; with nothing added and nothing to fix it closes the
-    issue. Fetches are 1 s apart so a large backfill isn't throttled.
+    issue. Fetches are 1 s apart so a large backfill isn't throttled, and a
+    failed fetch is retried once.
   - `deploy` job: calls `hugo.yaml` with the new commit (a push made with
     `GITHUB_TOKEN` does not trigger `push` workflows).
   - `report` job: once deployed, comments "Live on ivanlagunov.com" and
