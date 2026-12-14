@@ -1,7 +1,6 @@
 """Thumbnail download with host allowlist, size cap and magic-byte type check."""
 
 import re
-from urllib.parse import urlsplit
 
 from .net import FetchError, Fetcher, TooLarge, http_get
 
