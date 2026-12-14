@@ -112,9 +112,10 @@ rendered at build time; no data is fetched in the browser.
   - `report` job: once deployed, updates the status comment ("Live on
     ivanlagunov.com") and closes the issue if nothing needs fixing; if the
     deploy failed, says so in the comment and leaves the issue open.
-  - Editing the issue re-runs it; items already on the site are skipped. A
-    `labeled` event is skipped once the issue has a status comment, so a
-    form issue (`opened` + `labeled`) is processed once.
+  - Editing or reopening the issue re-runs it; items already on the site
+    are skipped. `opened` and `labeled` runs are skipped once the issue
+    has a status comment, so a form issue (which fires both, in either
+    order) is processed once.
 - **CI security:**
   - Actions are pinned by commit SHA, downloaded tools are checksum-verified,
     the default permissions are empty and each job requests only what it

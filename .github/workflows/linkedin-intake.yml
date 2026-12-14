@@ -55,16 +55,19 @@ jobs:
           proceed=false
           if [ "$state" = "OPEN" ]; then
             proceed=true
-            # An issue created from the form fires `opened` and `labeled`; the
-            # queued `labeled` run starts after the `opened` run has left its
-            # status comment, so skip it. A blank issue labelled later has none.
-            if [ "$EVENT_ACTION" = "labeled" ]; then
+            # An issue created from the form fires `opened` and `labeled`, in
+            # no guaranteed order. The per-issue concurrency group runs them one
+            # after the other, and whichever runs first leaves a status comment,
+            # so skip either event once that comment exists. `opened` fires only
+            # once, and a blank issue labelled later has no comment yet.
+            # `edited` and `reopened` always re-run.
+            if [ "$EVENT_ACTION" = "opened" ] || [ "$EVENT_ACTION" = "labeled" ]; then
               status_comments="$(
                 gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${ISSUE_NUMBER}/comments?per_page=100" \
                   --jq '.[] | select(.user.login == "github-actions[bot]" and (.body // "" | contains("<!-- linkedin-intake -->"))) | .id'
               )"
               if [ -n "$status_comments" ]; then
-                echo "Issue #${ISSUE_NUMBER} already has an intake status comment; skipping duplicate labeled run"
+                echo "Issue #${ISSUE_NUMBER} already has an intake status comment; skipping duplicate ${EVENT_ACTION} run"
                 proceed=false
               fi
             fi
