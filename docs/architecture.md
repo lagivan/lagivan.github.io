@@ -109,11 +109,14 @@ rendered at build time; no data is fetched in the browser.
     comment and closes the issue if nothing needs fixing. A link that can't
     be processed, or an issue with no link at all, is listed under "Needs
     attention" and keeps the issue open; the other links still go through.
+    If the job itself fails, the status comment links the failed run and
+    asks for an edit to retry.
   - `deploy` job: calls `hugo.yaml` with the new commit (a push made with
     `GITHUB_TOKEN` does not trigger `push` workflows).
   - `report` job: once deployed, updates the status comment ("Live on
     ivanlagunov.com") and closes the issue if nothing needs fixing; if the
-    deploy failed, says so in the comment and leaves the issue open.
+    deploy failed or was cancelled (for example superseded by a newer
+    deploy), says so in the comment and leaves the issue open.
   - Editing or reopening the issue re-runs it; items already on the site
     are skipped. `opened` and `labeled` runs are skipped once the issue
     has a status comment, so a form issue (which fires both, in either

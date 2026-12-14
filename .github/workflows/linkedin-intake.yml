@@ -32,7 +32,7 @@ jobs:
       contains(github.event.issue.labels.*.name, 'linkedin') &&
       (github.event.action != 'labeled' || github.event.label.name == 'linkedin')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     permissions:
       contents: write
       issues: write
@@ -130,7 +130,10 @@ jobs:
             if [ "$retry" -gt 0 ]; then
               echo "Push rejected; rebasing onto origin/source (retry ${retry} of 3)"
               sleep $((retry * 5))
-              git pull --rebase origin source
+              if ! git pull --rebase origin source; then
+                git rebase --abort || true
+                continue
+              fi
             fi
             if git push origin HEAD:source; then
               echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -152,6 +155,29 @@ jobs:
           if [ "$ERRORS" = "0" ]; then
             gh issue close "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY"
           fi
+
+      # The main checkout may be what failed, so fetch the comment script
+      # into its own directory, without credentials
+      - name: Checkout comment script (intake failed)
+        if: failure() && steps.state.outputs.proceed == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: source
+          path: intake-failure
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+          sparse-checkout-cone-mode: true
+
+      - name: Report (intake failed)
+        if: failure() && steps.state.outputs.proceed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          body_file="${RUNNER_TEMP}/comment-failed.md"
+          run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          printf '<!-- linkedin-intake -->\n\n⚠️ Intake failed: %s. Edit the issue to retry.\n' "$run_url" > "$body_file"
+          bash intake-failure/.github/scripts/upsert-comment.sh "$ISSUE_NUMBER" "$body_file"
 
   deploy:
     needs: intake
@@ -200,7 +226,12 @@ jobs:
             fi
           else
             run_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-            printf '%s\n\n⚠️ Committed, but the deploy failed: %s. It is retried automatically once; GitHub emails you if that fails too.\n' \
-              "$COMMENT" "$run_url" > "$body_file"
+            if [ "$DEPLOY_RESULT" = "cancelled" ]; then
+              printf '%s\n\n⚠️ Committed, but the deploy was cancelled (likely superseded by a newer deploy): %s\n' \
+                "$COMMENT" "$run_url" > "$body_file"
+            else
+              printf '%s\n\n⚠️ Committed, but the deploy failed: %s. It is retried automatically once; GitHub emails you if that fails too.\n' \
+                "$COMMENT" "$run_url" > "$body_file"
+            fi
             bash .github/scripts/upsert-comment.sh "$ISSUE_NUMBER" "$body_file"
           fi
