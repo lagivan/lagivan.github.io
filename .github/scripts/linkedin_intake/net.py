@@ -15,6 +15,10 @@ class FetchError(Exception):
     pass
 
 
+class TooLarge(FetchError):
+    pass
+
+
 def _check(url: str, allowed_hosts: Callable[[str], bool]) -> None:
     parts = urlsplit(url)
     if parts.scheme != "https":
@@ -58,5 +62,5 @@ def http_get(
     except (urllib.error.URLError, OSError, ValueError) as e:
         raise FetchError(str(e)) from e
     if len(body) > max_bytes:
-        raise FetchError("response too large")
+        raise TooLarge("response too large")
     return body, final_url
