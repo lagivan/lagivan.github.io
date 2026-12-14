@@ -1,0 +1,39 @@
+{{- $page := .page }}
+{{- $url := $page.Params.external_url }}
+{{- $kind := cond (eq $page.Params.kind "article") "article" "post" }}
+{{- $loading := cond .first "eager" "lazy" }}
+{{- $thumb1 := "" }}
+{{- $thumb2 := "" }}
+{{- with $page.Resources.GetMatch "cover.*" }}
+  {{- with try (.Fill "184x138 Center webp q75") }}
+    {{- with .Err }}
+      {{- warnf "feed: cannot process cover for %q: %s" $page.Title . }}
+    {{- else }}
+      {{- $thumb1 = .Value }}
+    {{- end }}
+  {{- end }}
+  {{- with try (.Fill "368x276 Center webp q75") }}
+    {{- with .Err }}
+      {{- warnf "feed: cannot process 2x cover for %q: %s" $page.Title . }}
+    {{- else }}
+      {{- $thumb2 = .Value }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+<li class="feed-item">
+  <a class="feed-thumb" href="{{ $url }}" rel="noopener" tabindex="-1" aria-hidden="true">
+    {{- if and $thumb1 $thumb2 }}
+    <img src="{{ $thumb1.RelPermalink }}" srcset="{{ $thumb1.RelPermalink }} 1x, {{ $thumb2.RelPermalink }} 2x" width="184" height="138" alt="" loading="{{ $loading }}">
+    {{- else }}
+    <span class="feed-ph"><img src="/assets/images/logo-white.svg" alt=""><span class="ph-label">LinkedIn {{ $kind }}</span></span>
+    {{- end }}
+    <span class="feed-overlay"><span>Read full {{ $kind }}</span></span>
+  </a>
+  <div class="feed-body">
+    <p class="feed-meta">{{ partial "svg" "linkedin" }}<span class="feed-kind">{{ $kind | title }}</span><span class="feed-sep">·</span><time datetime="{{ $page.Date.Format "2006-01-02T15:04:05Z07:00" }}">{{ $page.Date.Format "Jan 02, 2006" }}</time></p>
+    <h2 class="feed-title"><a href="{{ $url }}" rel="noopener">{{ $page.Title }}</a></h2>
+    {{- with $page.RawSummary }}
+    <p class="feed-excerpt">{{ . }}</p>
+    {{- end }}
+  </div>
+</li>

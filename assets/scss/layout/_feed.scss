@@ -1,0 +1,265 @@
+@use "../base/fonts";
+@use "../variables";
+
+// ==========================================================================
+// Home page feed (LinkedIn items)
+// ==========================================================================
+
+$feed-hairline: #eceff1;
+$feed-shade: rgba(36, 48, 58, 0.62);
+
+.feed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed-item {
+  display: grid;
+  grid-template-columns: 184px minmax(0, 1fr);
+  gap: 26px;
+  margin: 0;
+  padding: 26px 0;
+  border-top: 1px solid $feed-hairline;
+
+  &:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  &:last-child {
+    padding-bottom: 0;
+  }
+
+  @media (max-width: 599px) {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 16px;
+    padding: 18px 0;
+  }
+}
+
+// Thumbnail
+// ==========================================================================
+.feed-thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border-radius: 6px;
+  background: variables.$gray-lighter;
+
+  > img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.45s;
+  }
+}
+
+.feed-ph {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    variables.$wave-white,
+    linear-gradient(135deg, variables.$green, variables.$blue);
+
+  > img {
+    width: 34%;
+    height: auto;
+    transition: transform 0.45s;
+  }
+}
+
+.ph-label {
+  @extend %font-open-sans-semibold;
+  position: absolute;
+  bottom: 8px;
+  left: 10px;
+  font-size: 0.56rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.9);
+
+  @media (max-width: 599px) {
+    display: none;
+  }
+}
+
+.feed-overlay {
+  @extend %font-open-sans-semibold;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  text-align: center;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: variables.$white;
+  background: $feed-shade;
+  opacity: 0;
+  transition: opacity 0.25s;
+
+  > span::after {
+    content: " \2197";
+  }
+
+  @media (max-width: 599px) {
+    font-size: 0.52rem;
+  }
+}
+
+.feed-item:hover,
+.feed-item:focus-within {
+  .feed-overlay {
+    opacity: 1;
+  }
+
+  .feed-thumb > img,
+  .feed-ph > img {
+    transform: scale(1.06);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feed-overlay,
+  .feed-thumb > img,
+  .feed-ph > img {
+    transition: none;
+  }
+
+  .feed-item:hover,
+  .feed-item:focus-within {
+    .feed-thumb > img,
+    .feed-ph > img {
+      transform: none;
+    }
+  }
+}
+
+// Text column
+// ==========================================================================
+.feed-body {
+  min-width: 0;
+  padding-top: 4px;
+}
+
+.feed-meta {
+  @extend %font-open-sans-semibold;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin: 0 0 0.4em;
+  font-size: 0.72rem;
+  line-height: 1.2;
+  color: variables.$color-meta--color;
+
+  .icon {
+    width: 13px;
+    height: 13px;
+    flex: none;
+  }
+
+  .icon-foreground {
+    fill: variables.$color-linkedin;
+  }
+}
+
+.feed-title {
+  @extend %font-open-sans-semibold;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin: 0 0 0.4em;
+  font-size: 1.12rem;
+  line-height: 1.32;
+  color: variables.$color-headings--color;
+
+  a {
+    color: inherit;
+
+    &:hover {
+      color: variables.$blue-dark;
+    }
+
+    &:focus {
+      color: variables.$color-link--color__focus;
+    }
+  }
+
+  @media (max-width: 599px) {
+    font-size: 0.98rem;
+  }
+}
+
+.feed-excerpt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  overflow: hidden;
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: variables.$color-text--color;
+
+  @media (max-width: 599px) {
+    font-size: 0.8rem;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
+// Pager, empty state, archive line
+// ==========================================================================
+.feed-pager {
+  display: flex;
+  justify-content: center;
+  gap: 1.6em;
+  margin-top: 2.2em;
+}
+
+.feed-more {
+  @extend %font-open-sans-semibold;
+  display: block;
+  margin: 2.2em auto 0;
+  padding: 0.7em 1.8em;
+  border: 1px solid #cfe3f3;
+  border-radius: 999px;
+  background: variables.$white;
+  font-size: 0.74rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: variables.$blue;
+  cursor: pointer;
+  transition: background-color 0.25s, color 0.25s;
+
+  &:hover,
+  &:focus-visible {
+    background: variables.$blue;
+    color: variables.$white;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+.feed-empty {
+  margin: 0;
+}
+
+.feed-archive {
+  margin: 2.4em 0 0;
+  text-align: center;
+  font-size: 0.8rem;
+  color: variables.$color-meta--color;
+}
