@@ -91,6 +91,11 @@ class SiteBuildTest(unittest.TestCase):
         self.assertNotIn("feed-pager", html)
         self.assertNotIn("load-more", html)
 
+    def test_load_more_script_included(self):
+        html = self.read("seven", "index.html")
+        self.assertRegex(html, r'<script src="?/js/load-more[^"> ]*\.js"? integrity="?sha[^>]*\bdefer\b')
+        self.assertNotIn("load-more", self.read("seven", "page/2/index.html"))
+
     def test_empty_state(self):
         html = self.read("empty", "index.html")
         self.assertIn("Follow my posts on LinkedIn", html)

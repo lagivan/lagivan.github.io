@@ -35,8 +35,10 @@ The home page (`layouts/index.html`) is a paginated feed (5 per page, `/`,
 `/page/2/`, ...) of the items in `content/linkedin/`, newest first, rendered by
 `partials/feed-item.html`. Each item links out to LinkedIn (`external_url`) and
 shows its title, kind (post or article), date and optional `summary`. Pagination
-uses plain "Older posts" / "Newer posts" links. With no items it shows a
-"Follow my posts on LinkedIn" link. A line below the feed links to the blog
+uses plain "Older posts" / "Newer posts" links; `assets/js/load-more.js`
+(fingerprinted, allowed by `script-src 'self'`) progressively swaps "Older
+posts" for a "Show 5 more" button. With no items it shows a "Follow my posts on
+LinkedIn" link. A line below the feed links to the blog
 archive. The "Archive" nav item points to `blog.ivanlagunov.com`.
 
 Each bundle's front matter has `title`, `date`, `external_url`, `kind`

@@ -16,6 +16,11 @@
       {{- if $pager.HasNext }}<a rel="next" class="feed-pager__older" href="{{ $pager.Next.URL }}">Older posts</a>{{ end }}
     </nav>
     {{- end }}
+    {{- if $pager.HasNext }}
+    {{- with resources.Get "js/load-more.js" | minify | fingerprint }}
+    <script src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}" defer></script>
+    {{- end }}
+    {{- end }}
     {{- else }}
     <p class="feed-empty"><a href="https://www.linkedin.com/in/lagivan" rel="noopener">Follow my posts on LinkedIn</a></p>
     {{- end }}

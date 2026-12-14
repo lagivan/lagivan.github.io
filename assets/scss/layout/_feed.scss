@@ -226,6 +226,11 @@ $feed-shade: rgba(36, 48, 58, 0.62);
   margin-top: 2.2em;
 }
 
+.feed-pager[hidden],
+.feed-pager a[hidden] {
+  display: none;
+}
+
 .feed-more {
   @extend %font-open-sans-semibold;
   display: block;
