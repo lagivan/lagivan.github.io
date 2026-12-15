@@ -11,7 +11,7 @@ built with [Hugo](https://gohugo.io/) and served by GitHub Pages.
 | `content/linkedin/` | One leaf bundle per LinkedIn item (`YYYY-MM-DD-<id>/index.md` with JSON front matter, optional `cover.*`), written by the intake bot; listed on the home page, never rendered as pages |
 | `content/` | Pages in Markdown: `about.md`, `contact.md`, `assistant/` (family assistant page and privacy policy, `noindex`) |
 | `layouts/` | Templates: `_default/baseof.html` (page shell), `index.html` (home), `single.html` / `list.html`, `404.html`, `_default/rss.xml`, `partials/` (head, header, vCard sidebar, footer, inline SVG icons) |
-| `assets/scss/` | Styles compiled by Dart Sass: `_variables.scss`, `_mixins.scss`, `base/`, `layout/`, `template/`, `vendor/` |
+| `assets/scss/` | Styles compiled by Dart Sass into a fingerprinted `styles.<hash>.css` with SRI (browsers and Cloudflare cache static files for days, so a fixed name would serve stale CSS): `_variables.scss`, `_mixins.scss`, `base/`, `layout/`, `template/`, `vendor/` |
 | `assets/icons/` | SVG icons inlined through `partials/svg.html` |
 | `static/` | Copied as is: fonts, favicons, images (incl. `assets/images/logo-white.svg`, the placeholder logo), `CNAME` |
 | `design/` | Source artwork (logo, background). Not published |

@@ -34,6 +34,6 @@
 
   {{ "<!-- Styles -->" | safeHTML }}
   {{ $options := (dict "transpiler" "dartsass" "targetPath" "styles.css" "outputStyle" "compressed" "enableSourceMap" true) }}
-  {{ $style := resources.Get "scss/styles.scss" | toCSS $options }}
-  <link rel="stylesheet" href="{{ $style.RelPermalink }}">
+  {{ $style := resources.Get "scss/styles.scss" | toCSS $options | fingerprint }}
+  <link rel="stylesheet" href="{{ $style.RelPermalink }}" integrity="{{ $style.Data.Integrity }}">
 </head>
